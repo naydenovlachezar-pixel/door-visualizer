@@ -97,5 +97,11 @@
         ]
       ]
     }
-  ]
+  ],
+  "brand": {
+    "name": "Floor Decor",
+    "logo": "brand-floordecor.png",
+    "accent": "#e7100e",
+    "site": "https://floor-decor.bg"
+  }
 }

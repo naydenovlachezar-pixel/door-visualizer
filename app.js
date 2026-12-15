@@ -41,6 +41,10 @@
   const PAGE = 24;
   st.size = 80; st.sizeAuto = true; st.shown = PAGE;
   const params = new URLSearchParams(location.search);
+  // ?embed=1: inside the store's own page (widget.js), no header, a close button for the window
+  const EMBED = params.get('embed') === '1';
+  document.body.classList.toggle('embed', EMBED);
+  if (EMBED) { $('close').hidden = false; $('close').onclick = () => parent.postMessage({ type: 'tiletry-doors-close' }, '*'); }
   // the AI finishing pass is ours only: ?ai=1 turns it on in this browser, ?ai=0 off
   if (params.has('ai')) localStorage.setItem('dv-ai', params.get('ai') === '1' ? '1' : '0');
   const AI_ON = localStorage.getItem('dv-ai') === '1';
@@ -48,6 +52,11 @@
 
   Promise.all([fetch('/catalog.json').then((r) => r.json()), fetch('/doors.json').then((r) => r.json())]).then(([cat, inv]) => {
     st.catalog = cat; st.shop = inv.shop;
+    if (cat.brand) {
+      document.documentElement.style.setProperty('--accent', cat.brand.accent);
+      $('brand-logo').src = '/' + cat.brand.logo; $('brand-logo').alt = cat.brand.name;
+      $('brand').href = cat.brand.site; $('brand').hidden = false;
+    }
     st.models = inv.models;
     st.byId = new Map();
     inv.models.forEach((m) => m.v.forEach((v) => st.byId.set('fd-' + v.id, { m, v })));

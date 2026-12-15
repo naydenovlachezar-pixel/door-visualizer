@@ -22,3 +22,15 @@ Vercel env: `OPENAI_API_KEY` (отделен OpenAI Project с месечен л
 `OPENAI_IMAGE_MODEL`, `DAILY_LIMIT`.
 
 Тестове: `npm test`.
+
+## Уиджет за сайта на магазина
+
+Един ред в шаблона на продуктовата страница (Shopify: `sections/main-product.liquid` или `theme.liquid`):
+
+```html
+<script src="https://doors.tiletry.com/widget.js" data-store="floordecor" async></script>
+```
+
+Слага бутон „Пробвай в стаята си“ под формата за количката на всяка врата от `handles.json` и отваря
+визуализатора върху страницата (`?embed=1`) с тази врата и избрания цвят. Пример: `/primer.html`.
+Марката (лого, цвят) е в `catalog.json` → `brand`.

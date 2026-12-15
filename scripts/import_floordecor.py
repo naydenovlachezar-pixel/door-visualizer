@@ -111,6 +111,8 @@ def main():
     doc = {'store': 'Floor Decor', 'shop': SHOP, 'updated': time.strftime('%Y-%m-%d'),
            'models': sorted(models.values(), key=lambda m: m['name'])}
     with open(OUT, 'w', encoding='utf-8') as f: json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
+    with open(os.path.join(os.path.dirname(OUT), 'handles.json'), 'w', encoding='utf-8') as f:
+        json.dump(sorted(m['h'] for m in doc['models']), f, ensure_ascii=False, separators=(',', ':'))  # for widget.js
     print(len(doc['models']), 'models,', sum(len(m['v']) for m in doc['models']), 'doors,', skipped, 'without a box found,', missing, 'photos missing on the store')
 
 if __name__ == '__main__':

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Пример: бутонът на продуктовата страница</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f1d1a; background: #fff; }
+  .note { background: #fff6d6; border-bottom: 1px solid #f0e2a8; padding: 10px 20px; font-size: 14px; text-align: center; }
+  .top { display: flex; align-items: center; padding: 16px 24px; border-bottom: 1px solid #eee; }
+  .top img { height: 34px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 24px 60px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; gap: 20px; padding-top: 16px; } }
+  .pic { background: #f4f4f4; border-radius: 8px; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; }
+  .pic img { width: 100%; height: 100%; object-fit: contain; }
+  .crumbs { font-size: 13px; color: #888; margin-bottom: 6px; }
+  h1 { font-size: 26px; margin: 0 0 8px; line-height: 1.25; }
+  .price { font-size: 24px; font-weight: 700; color: #e7100e; margin: 6px 0 18px; }
+  .label { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+  .colours { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+  .colours label { border: 1px solid #ccc; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-size: 14px; }
+  .colours input { display: none; }
+  .colours input:checked + span { font-weight: 700; }
+  .colours label:has(input:checked) { border-color: #1f1d1a; box-shadow: inset 0 0 0 1px #1f1d1a; }
+  .cart { width: 100%; padding: 15px; border: 0; border-radius: 999px; background: #e7100e; color: #fff; font: 600 15px system-ui, sans-serif; cursor: not-allowed; }
+  .desc { color: #555; font-size: 14px; margin-top: 18px; }
+</style>
+</head>
+<body>
+  <div class="note"><b>Пример за демонстрация.</b> Така бутонът „Пробвай в стаята си“ ще стои на продуктовите страници на floor-decor.bg. Това не е истинският магазин – количката не работи.</div>
+  <div class="top"><img src="/brand-floordecor.png" alt="Floor Decor"></div>
+  <div class="wrap">
+    <div class="pic"><img id="pic" alt="" src="https://floor-decor.bg/cdn/shop/files/floor-decor-interiorna-vrata-lak-erkado-baldur_6-byalo.jpg?width=900"></div>
+    <div>
+      <div class="crumbs">Врати › Интериорни врати › ERKADO</div>
+      <h1>Лакирана врата ERKADO - BALDUR 6</h1>
+      <div class="price">€573,30</div>
+      <form action="/cart/add" onsubmit="return false">
+        <p class="label">Цвят</p>
+        <div class="colours">
+          <label><input type="radio" name="c" value="44786050564363" data-img="floor-decor-interiorna-vrata-lak-erkado-baldur_6-byalo.jpg" checked><span>UV ЛАК – Титаниево бяло</span></label>
+          <label><input type="radio" name="c" value="52674182283531" data-img="floor-decor-interiorna-vrata-lak-erkado-baldur_6-kashmir.jpg"><span>UV ЛАК – Кашмир</span></label>
+        </div>
+        <input type="hidden" name="id" id="variant" value="44786050564363">
+        <button class="cart" type="button">Добави в количката</button>
+      </form>
+      <p class="desc">Врата BALDUR има силата да създава пространство, което е едновременно познато и ново. Лаковото покритие отразява светлината в дома ви.</p>
+    </div>
+  </div>
+  <script>
+    document.querySelectorAll('.colours input').forEach(function (r) {
+      r.onchange = function () {
+        document.getElementById('variant').value = r.value;
+        document.getElementById('pic').src = 'https://floor-decor.bg/cdn/shop/files/' + r.dataset.img + '?width=900';
+      };
+    });
+  </script>
+  <script src="/widget.js" data-store="floordecor" data-door="lakirana-vrata-erkado-baldur-6" async></script>
+</body>
+</html>
