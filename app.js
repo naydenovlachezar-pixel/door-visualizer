@@ -324,27 +324,64 @@
   $('edit').onclick = () => { if (st.ai) recompose(); setMode('edit'); };
 
   // ---------- handles (edit mode) ----------
+  // Sizes are in screen pixels, so the points stay big enough for a finger on any photo.
+  // A touch anywhere near a corner grabs it (nearest within 48 px), the corner keeps its offset from the
+  // finger (it does not jump under it), and a magnifier above the finger shows exactly where it is.
+  const pxScale = () => { const r = view.getBoundingClientRect(); return view.width / (r.width || 1); };
   function drawOverlay() {
     const { width: w, height: h } = view;
     overlay.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    const r = Math.max(10, Math.round(Math.max(w, h) / 80));
+    const k = pxScale(), r = 11 * k, hit = 26 * k;
     overlay.innerHTML = `<polygon points="${st.quad.map((p) => p.join(',')).join(' ')}"></polygon>` +
-      st.quad.map((p, i) => `<circle data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="${r}"></circle>`).join('');
+      st.quad.map((p, i) => `<g data-i="${i}" class="h${drag === i ? ' on' : ''}"><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="${hit}"></circle>` +
+        `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="${r}"></circle></g>`).join('');
   }
-  let drag = null;
+  window.addEventListener('resize', () => { if (st.mode === 'edit' && st.quad) drawOverlay(); });
+  let drag = null, grabOff = [0, 0];
+  const toImg = (e) => { const rect = view.getBoundingClientRect(); return [(e.clientX - rect.left) * view.width / rect.width, (e.clientY - rect.top) * view.height / rect.height]; };
   overlay.addEventListener('pointerdown', (e) => {
-    const c = e.target.closest('circle'); if (!c) return;
-    drag = +c.dataset.i; overlay.setPointerCapture(e.pointerId); e.preventDefault();
+    if (st.mode !== 'edit' || !st.quad) return;
+    const [x, y] = toImg(e), k = pxScale();
+    let best = -1, bd = 48 * k;
+    st.quad.forEach(([qx, qy], i) => { const d = Math.hypot(qx - x, qy - y); if (d < bd) { bd = d; best = i; } });
+    if (best < 0) return;
+    drag = best; grabOff = [st.quad[best][0] - x, st.quad[best][1] - y];
+    overlay.setPointerCapture(e.pointerId); e.preventDefault();
+    drawOverlay(); loupe(e);
   });
   overlay.addEventListener('pointermove', (e) => {
     if (drag == null) return;
-    const rect = view.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * view.width / rect.width, y = (e.clientY - rect.top) * view.height / rect.height;
-    st.quad[drag] = [Math.max(0, Math.min(view.width, x)), Math.max(0, Math.min(view.height, y))];
-    drawOverlay();
+    const [x, y] = toImg(e);
+    st.quad[drag] = [Math.max(0, Math.min(view.width, x + grabOff[0])), Math.max(0, Math.min(view.height, y + grabOff[1]))];
+    drawOverlay(); loupe(e);
   });
-  const end = () => { if (drag == null) return; drag = null; autoSize(); recompose(); };
+  const end = () => { if (drag == null) return; drag = null; $('loupe').hidden = true; drawOverlay(); autoSize(); recompose(); };
   overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
+
+  // magnifier: the original photo around the corner being moved, 3x, above the finger
+  function loupe(e) {
+    const L = $('loupe'), size = 120, zoom = 3;
+    const wrapR = $('wrap').getBoundingClientRect(), k = pxScale();
+    const [qx, qy] = st.quad[drag];
+    const sx = (qx / k), sy = (qy / k); // corner in css px inside the picture
+    L.hidden = false;
+    // keep it above the finger, or below when there is no room
+    let top = e.clientY - wrapR.top - size - 40; if (top < -wrapR.top + 8) top = e.clientY - wrapR.top + 40;
+    const left = Math.max(0, Math.min(wrapR.width - size, e.clientX - wrapR.left - size / 2));
+    L.style.left = left + 'px'; L.style.top = top + 'px';
+    const c = L.getContext('2d'), dpr = window.devicePixelRatio || 1;
+    if (L.width !== size * dpr) { L.width = L.height = size * dpr; }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = '#fff'; c.fillRect(0, 0, size, size);
+    const src = size / zoom * k; // source square in photo px
+    c.drawImage(before, qx - src / 2, qy - src / 2, src, src, 0, 0, size, size);
+    // the two edges from this corner, then the crosshair
+    c.strokeStyle = '#ffcc33'; c.lineWidth = 2; c.setLineDash([6, 4]);
+    const pt = (p) => [size / 2 + (p[0] - qx) / k * zoom, size / 2 + (p[1] - qy) / k * zoom];
+    [st.quad[(drag + 1) % 4], st.quad[(drag + 3) % 4]].forEach((p) => { const [x, y] = pt(p); c.beginPath(); c.moveTo(size / 2, size / 2); c.lineTo(x, y); c.stroke(); });
+    c.setLineDash([]); c.strokeStyle = '#1f1d1a'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(size / 2 - 12, size / 2); c.lineTo(size / 2 + 12, size / 2); c.moveTo(size / 2, size / 2 - 12); c.lineTo(size / 2, size / 2 + 12); c.stroke();
+  }
 
   // ---------- before / after slider (view mode) ----------
   function setSplit(p) {
