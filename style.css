@@ -26,7 +26,11 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; pa
 .seg button:first-child { border-left: 0; }
 .seg button.on { background: #1f1d1a; color: #fff; }
 .block { padding: 0 0 14px; margin: 0 0 14px; border-bottom: 1px solid #ece8e1; }
-.block h2 { font-size: 14px; text-transform: none; margin: 0 0 10px; color: #1f1d1a; }
+.block > summary { font-size: 14px; font-weight: 700; margin: 0 0 10px; color: #1f1d1a; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; user-select: none; }
+.block > summary::-webkit-details-marker { display: none; }
+.block > summary::after { content: "▾"; color: #8a857c; transition: transform .15s; }
+.block:not([open]) > summary::after { transform: rotate(-90deg); }
+.block:not([open]) > summary { margin: 0; }
 .product { display: flex; gap: 12px; align-items: center; background: #f6f4f0; border-radius: 10px; padding: 8px; margin: 0 0 12px; }
 .product img { width: 44px; height: 96px; object-fit: contain; background: #fff; border-radius: 4px; flex: none; }
 .product div { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -72,3 +76,13 @@ body[data-mode="view"] #before { display: block; }
 body:not([data-mode="view"]) .view-only { display: none; }
 body:not([data-mode="edit"]) .edit-only { display: none; }
 body.no-ai #ai { display: none !important; }
+/* desktop: the page itself never scrolls; only the side panel does */
+@media (min-width: 861px) {
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  main { flex: 1; min-height: 0; align-items: stretch; padding-bottom: 16px; }
+  .stage { overflow: auto; min-height: 0; }
+  .panel { position: static; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+  .doors { max-height: none; overflow-y: visible; }
+  #view { max-height: calc(100vh - 230px); }
+}

@@ -39,14 +39,14 @@
     </section>
 
     <aside class="panel">
-      <section class="block">
-        <h2>1. Стая</h2>
+      <details class="block" open>
+        <summary>1. Стая</summary>
         <div class="rooms small" id="rooms2"></div>
         <label class="btn outline wide">Качи своя снимка<input type="file" id="file2" accept="image/*" hidden></label>
-      </section>
+      </details>
 
-      <section class="block">
-        <h2>2. Врата</h2>
+      <details class="block" open>
+        <summary>2. Врата</summary>
         <div class="product">
           <img id="p-img" alt="">
           <div>
@@ -61,15 +61,15 @@
         <div class="field">Панти<div class="seg" id="hinges">
           <button type="button" data-flip="1">Отляво</button><button type="button" data-flip="0" class="on">Отдясно</button>
         </div></div>
-      </section>
+      </details>
 
-      <section class="block">
-        <h2>3. Друг модел</h2>
+      <details class="block" open>
+        <summary>3. Друг модел</summary>
         <input id="q" class="search" type="search" placeholder="Търси модел или цвят (напр. Baldur, дъб)" autocomplete="off">
         <small id="count" class="count"></small>
         <div class="doors" id="doors"></div>
         <button class="btn link" id="more" type="button" hidden>Още модели</button>
-      </section>
+      </details>
 
       <p class="note">Кадърът е ориентировъчен, не е замерване. Снимката ви остава в браузъра.</p>
     </aside>
