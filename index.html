@@ -23,18 +23,23 @@
       </div>
       <div class="canvas-wrap" id="wrap" hidden>
         <canvas id="view"></canvas>
+        <canvas id="before"></canvas>
+        <div id="compare-ui" hidden><div id="split"><span>преди</span><i></i><span>след</span></div></div>
         <svg id="overlay"></svg>
       </div>
-      <p class="hint" id="hint" hidden>Плъзнете четирите точки до външните ъгли на касата или отвора. Долните две – на пода.</p>
+      <p class="hint edit-only">Плъзнете четирите точки до външните ъгли на касата или отвора. Долните две – на пода.</p>
     </section>
 
     <aside class="panel">
       <h2>Врати</h2>
       <div class="doors" id="doors"></div>
       <div class="actions">
-        <button class="btn" id="compare" disabled>Задръж за „преди“</button>
-        <button class="btn" id="ai" disabled>Довърши с AI</button>
-        <button class="btn" id="download" disabled>Изтегли</button>
+        <button class="btn" id="flip" type="button">Панти: отдясно</button>
+        <button class="btn primary edit-only" id="done" type="button">Готово – виж резултата</button>
+        <button class="btn primary view-only" id="ai" type="button">Довърши с AI</button>
+        <button class="btn view-only" id="download" type="button">Изтегли</button>
+        <button class="btn view-only" id="edit" type="button">Нагласи ъглите</button>
+        <a class="btn view-only" id="shop" href="#" target="_blank" rel="noopener">Към вратата в магазина</a>
         <label class="btn link">Друга снимка<input type="file" id="file2" accept="image/*" hidden></label>
       </div>
       <h2 class="rooms-title">Примерни стаи</h2>

@@ -1,18 +1,25 @@
-// The page: upload → four corner handles → the exact door composed into the quad (compose.js) →
-// optional AI finishing pass (/api/render), after which the door's own pixels are pasted back.
+// The page, in two modes:
+//  edit – the customer drags the four corners; the exact door is composed live (compose.js, free, in the browser);
+//  view – the result without markers, a before/after slider, the optional AI finishing pass (/api/render, paid),
+//         download and a link to the product.
+// After the AI pass only the band around the door is taken from the AI picture: the room comes from the original
+// photo and the door from the composed one, so neither can change.
 (() => {
   const $ = (id) => document.getElementById(id);
   const MAX_SIDE = 1600; // working size of the photo
   const AI_SIDE = 1536;  // what goes to the AI pass
 
-  const st = { catalog: null, doorId: null, doorImg: {}, photo: null, quad: null, result: null, original: null, busy: false };
+  const st = {
+    catalog: null, doorId: null, doorImg: {}, flip: false, photo: null, original: null,
+    quad: null, composed: null, mode: 'edit', ai: false, busy: false, split: 50
+  };
   const view = $('view'), ctx = view.getContext('2d', { willReadFrequently: true });
+  const before = $('before'), bctx = before.getContext('2d');
   const overlay = $('overlay');
 
   // ---------- catalog ----------
   fetch('/catalog.json').then((r) => r.json()).then((cat) => {
     st.catalog = cat;
-    const box = $('doors');
     cat.doors.forEach((d) => {
       const b = document.createElement('button');
       b.className = 'door'; b.type = 'button'; b.dataset.id = d.id;
@@ -20,24 +27,21 @@
       b.querySelector('b').textContent = d.name;
       b.querySelector('span').textContent = `${d.finish} · €${d.price_eur.toFixed(2)}`;
       b.onclick = () => pickDoor(d.id);
-      box.appendChild(b);
+      $('doors').appendChild(b);
     });
     (cat.rooms || []).forEach((r) => ['rooms', 'rooms2'].forEach((box) => {
       const b = document.createElement('button');
       b.className = 'room'; b.type = 'button'; b.dataset.id = r.id;
       b.innerHTML = `<img alt="" loading="lazy" src="/${r.thumb}"><span></span>`;
       b.querySelector('span').textContent = r.name;
-      b.onclick = () => loadSample(r);
+      b.onclick = () => { markRoom(r.id); loadPhoto('/' + r.image, r.quad); };
       $(box).appendChild(b);
     }));
     pickDoor(cat.doors[0].id);
   });
 
-  // a sample room with its doorway already marked
-  function loadSample(r) {
-    document.querySelectorAll('.room').forEach((b) => b.classList.toggle('on', b.dataset.id === r.id));
-    loadPhoto('/' + r.image, r.quad);
-  }
+  const door = () => st.catalog.doors.find((x) => x.id === st.doorId);
+  const markRoom = (id) => document.querySelectorAll('.room').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
 
   function loadDoor(id) {
     if (st.doorImg[id]) return Promise.resolve(st.doorImg[id]);
@@ -46,8 +50,12 @@
       const im = new Image();
       im.onload = () => {
         const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
-        const x = c.getContext('2d'); x.drawImage(im, 0, 0);
-        st.doorImg[id] = { data: x.getImageData(0, 0, c.width, c.height).data, width: c.width, height: c.height, mm: d.size_mm };
+        const x = c.getContext('2d');
+        x.drawImage(im, 0, 0);
+        const plain = x.getImageData(0, 0, c.width, c.height);
+        x.setTransform(-1, 0, 0, 1, c.width, 0); x.drawImage(im, 0, 0);
+        const mirrored = x.getImageData(0, 0, c.width, c.height);
+        st.doorImg[id] = { plain, mirrored, mm: d.size_mm };
         ok(st.doorImg[id]);
       };
       im.onerror = fail; im.src = '/' + d.image;
@@ -57,14 +65,18 @@
   async function pickDoor(id) {
     st.doorId = id;
     document.querySelectorAll('.door').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
+    $('shop').href = door().url;
     await loadDoor(id);
-    render();
+    recompose();
+    if (st.mode === 'view') status(hintView());
   }
+
+  $('flip').onclick = () => { st.flip = !st.flip; $('flip').textContent = st.flip ? 'Панти: отляво' : 'Панти: отдясно'; recompose(); };
 
   // ---------- photo ----------
   [$('file'), $('file2')].forEach((inp) => inp.addEventListener('change', (e) => {
     const f = e.target.files[0];
-    if (f) { document.querySelectorAll('.room').forEach((b) => b.classList.remove('on')); loadPhoto(f); }
+    if (f) { markRoom(null); loadPhoto(f); }
     e.target.value = '';
   }));
 
@@ -76,16 +88,14 @@
       if (typeof src !== 'string') URL.revokeObjectURL(url);
       const s = Math.min(1, MAX_SIDE / Math.max(im.naturalWidth, im.naturalHeight));
       const w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s);
-      view.width = w; view.height = h;
-      ctx.drawImage(im, 0, 0, w, h);
-      const id = ctx.getImageData(0, 0, w, h);
-      st.photo = { data: id.data, width: w, height: h };
-      st.original = id;
+      view.width = before.width = w; view.height = before.height = h;
+      bctx.drawImage(im, 0, 0, w, h);
+      st.original = bctx.getImageData(0, 0, w, h);
+      st.photo = { data: st.original.data, width: w, height: h };
       st.quad = quad ? quad.map(([x, y]) => [x * w, y * h]) : defaultQuad(w, h);
-      $('empty').hidden = true; $('wrap').hidden = false; $('hint').hidden = false;
-      ['compare', 'ai', 'download'].forEach((k) => { $(k).disabled = false; });
-      status('');
-      drawOverlay(); render();
+      $('empty').hidden = true; $('wrap').hidden = false;
+      setMode('edit');
+      recompose();
     };
     im.onerror = () => status('Снимката не може да се отвори.', true);
     im.src = url;
@@ -99,21 +109,39 @@
     return [[x0, y0], [x0 + dw, y0], [x0 + dw, y1], [x0, y1]];
   }
 
-  // ---------- compose ----------
-  function render() {
+  // ---------- compose (free, in the browser) ----------
+  function recompose() {
     if (!st.photo || !st.doorImg[st.doorId]) return;
+    st.ai = false;
+    const di = st.doorImg[st.doorId][st.flip ? 'mirrored' : 'plain'];
     try {
-      const r = DoorCompose.compose(st.photo, st.doorImg[st.doorId], st.quad);
-      st.result = r;
-      ctx.putImageData(new ImageData(r.image.data, r.image.width, r.image.height), 0, 0);
-      status('');
+      const r = DoorCompose.compose(st.photo, { data: di.data, width: di.width, height: di.height }, st.quad);
+      st.composed = new ImageData(r.image.data, r.image.width, r.image.height);
+      ctx.putImageData(st.composed, 0, 0);
+      if (st.mode === 'edit') status('');
     } catch (e) {
+      st.composed = null;
       ctx.putImageData(st.original, 0, 0);
       status('Ъглите се пресичат – подредете ги като правоъгълник.', true);
     }
   }
 
-  // ---------- handles ----------
+  // ---------- modes ----------
+  function setMode(m) {
+    st.mode = m;
+    document.body.dataset.mode = m;
+    overlay.classList.toggle('hide', m !== 'edit');
+    $('compare-ui').hidden = m !== 'view';
+    if (m === 'edit') { drawOverlay(); status(''); }
+    if (m === 'view') { setSplit(50); status(hintView()); }
+  }
+  const hintView = () => (st.ai
+    ? 'Довършено с AI. Плъзнете чертата за „преди / след“.'
+    : 'Плъзнете чертата за „преди / след“. „Довърши с AI“ добавя сенките и дълбочината на отвора.');
+  $('done').onclick = () => { if (st.composed) setMode('view'); };
+  $('edit').onclick = () => { if (st.ai) recompose(); setMode('edit'); };
+
+  // ---------- handles (edit mode) ----------
   function drawOverlay() {
     const { width: w, height: h } = view;
     overlay.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -121,7 +149,6 @@
     overlay.innerHTML = `<polygon points="${st.quad.map((p) => p.join(',')).join(' ')}"></polygon>` +
       st.quad.map((p, i) => `<circle data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="${r}"></circle>`).join('');
   }
-
   let drag = null;
   overlay.addEventListener('pointerdown', (e) => {
     const c = e.target.closest('circle'); if (!c) return;
@@ -134,46 +161,53 @@
     st.quad[drag] = [Math.max(0, Math.min(view.width, x)), Math.max(0, Math.min(view.height, y))];
     drawOverlay();
   });
-  const end = () => { if (drag == null) return; drag = null; render(); };
+  const end = () => { if (drag == null) return; drag = null; recompose(); };
   overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
 
-  // ---------- compare / download ----------
-  const showOriginal = (on) => {
-    if (!st.original) return;
-    if (on) ctx.putImageData(st.original, 0, 0); else if (st.result) ctx.putImageData(new ImageData(st.result.image.data, st.result.image.width, st.result.image.height), 0, 0);
-    overlay.classList.toggle('hide', on);
-  };
-  const cmp = $('compare');
-  cmp.addEventListener('pointerdown', () => showOriginal(true));
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((k) => cmp.addEventListener(k, () => showOriginal(false)));
+  // ---------- before / after slider (view mode) ----------
+  function setSplit(p) {
+    st.split = Math.max(0, Math.min(100, p));
+    before.style.clipPath = `inset(0 ${100 - st.split}% 0 0)`;
+    $('split').style.left = st.split + '%';
+  }
+  const ui = $('compare-ui');
+  let sliding = false;
+  const slideTo = (e) => { const r = view.getBoundingClientRect(); setSplit((e.clientX - r.left) / r.width * 100); };
+  ui.addEventListener('pointerdown', (e) => { sliding = true; ui.setPointerCapture(e.pointerId); slideTo(e); });
+  ui.addEventListener('pointermove', (e) => { if (sliding) slideTo(e); });
+  ['pointerup', 'pointercancel'].forEach((k) => ui.addEventListener(k, () => { sliding = false; }));
 
   $('download').onclick = () => {
     const a = document.createElement('a');
     a.download = 'vrata-v-stayata.jpg'; a.href = view.toDataURL('image/jpeg', 0.92); a.click();
   };
 
-  // ---------- AI finishing pass ----------
+  // ---------- AI finishing pass (the only paid step) ----------
   $('ai').onclick = async () => {
-    if (st.busy || !st.result) return;
+    if (st.busy || !st.composed) return;
     let code = localStorage.getItem('dv-code');
-    if (!code) { code = prompt('Код за достъп до демото:'); if (!code) return; localStorage.setItem('dv-code', code.trim()); code = code.trim(); }
-    st.busy = true; $('ai').disabled = true; status('Довършвам кадъра… около 30 секунди.');
+    if (!code) { code = prompt('Код за достъп до демото:'); if (!code) return; code = code.trim(); localStorage.setItem('dv-code', code); }
+    st.busy = true; $('ai').disabled = true; $('edit').disabled = true;
+    status('Довършвам кадъра… около 20 секунди.');
     try {
       const s = Math.min(1, AI_SIDE / Math.max(view.width, view.height));
       const w = Math.round(view.width * s), h = Math.round(view.height * s);
       const q = st.quad.map(([x, y]) => [x * s, y * s]);
-      const img = scaled(view, w, h).toDataURL('image/jpeg', 0.92);
+      const src = document.createElement('canvas'); src.width = view.width; src.height = view.height;
+      src.getContext('2d').putImageData(st.composed, 0, 0);
+      const img = scaled(src, w, h).toDataURL('image/jpeg', 0.92);
       const mask = ringMask(w, h, q).toDataURL('image/png');
       const r = await fetch('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: img, mask, door: st.doorId, code }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { localStorage.removeItem('dv-code'); throw new Error('Грешен код.'); }
       if (!r.ok) throw new Error(j.error === 'daily_limit' ? 'Дневният лимит е изчерпан.' : j.error === 'too_many' ? 'Твърде много опити, опитайте след малко.' : 'AI не отговори. Опитайте пак.');
-      await pasteAi(j.image);
-      status('Готово. Вратата е запазена точно – AI е добавил само светлината и сенките около нея.');
+      await blendAi(j.image);
+      st.ai = true;
+      setMode('view');
     } catch (e) {
       status(e.message || 'Грешка.', true);
     } finally {
-      st.busy = false; $('ai').disabled = false;
+      st.busy = false; $('ai').disabled = false; $('edit').disabled = false;
     }
   };
 
@@ -185,16 +219,16 @@
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d');
     x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
-    const band = Math.max(14, Math.round(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * 0.08));
+    const band = bandOf(q);
     x.globalCompositeOperation = 'destination-out';
     x.lineJoin = 'round'; x.lineWidth = band * 2; poly(x, q); x.stroke();
-    // floor band under the door
     const dh = Math.hypot(q[3][0] - q[0][0], q[3][1] - q[0][1]) * 0.06;
     x.beginPath(); x.moveTo(q[3][0] - band, q[3][1]); x.lineTo(q[2][0] + band, q[2][1]); x.lineTo(q[2][0] + band, q[2][1] + dh); x.lineTo(q[3][0] - band, q[3][1] + dh); x.closePath(); x.fill();
     x.globalCompositeOperation = 'source-over';
     poly(x, shrink(q, band * 0.6)); x.fill();
     return c;
   }
+  const bandOf = (q) => Math.max(14, Math.round(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * 0.08));
 
   function poly(x, q) { x.beginPath(); q.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); }
   function shrink(q, d) {
@@ -202,17 +236,25 @@
     return q.map(([x, y]) => { const l = Math.hypot(x - cx, y - cy) || 1; return [x + (cx - x) * d / l, y + (cy - y) * d / l]; });
   }
 
-  // Draw the AI image, then paste the composed door back inside its outline (a few px inside the edge),
-  // so the product stays exactly as in the catalogue.
-  function pasteAi(dataUrl) {
+  // Result = the composed picture (original room + exact door), with the AI picture only inside the band
+  // the model was allowed to repaint (soft edges), so the rest of the room and the door stay untouched.
+  function blendAi(dataUrl) {
     return new Promise((ok, fail) => {
       const im = new Image();
       im.onload = () => {
-        const composed = scaled(view, view.width, view.height);
-        ctx.drawImage(im, 0, 0, view.width, view.height);
-        ctx.save(); poly(ctx, shrink(st.quad, 5)); ctx.clip(); ctx.drawImage(composed, 0, 0); ctx.restore();
-        const id = ctx.getImageData(0, 0, view.width, view.height);
-        st.result = { image: { data: id.data, width: id.width, height: id.height } };
+        const W = view.width, H = view.height;
+        const keep = ringMask(W, H, st.quad);           // opaque = keep, transparent = AI band
+        const band = document.createElement('canvas'); band.width = W; band.height = H;
+        const bx = band.getContext('2d');
+        bx.fillStyle = '#000'; bx.fillRect(0, 0, W, H);
+        bx.globalCompositeOperation = 'destination-out'; bx.drawImage(keep, 0, 0); // now opaque = AI band
+        const soft = document.createElement('canvas'); soft.width = W; soft.height = H;
+        const sx = soft.getContext('2d'); sx.filter = `blur(${Math.max(2, bandOf(st.quad) / 6)}px)`; sx.drawImage(band, 0, 0);
+        const ai = document.createElement('canvas'); ai.width = W; ai.height = H;
+        const ax = ai.getContext('2d'); ax.drawImage(im, 0, 0, W, H);
+        ax.globalCompositeOperation = 'destination-in'; ax.drawImage(soft, 0, 0);
+        ctx.putImageData(st.composed, 0, 0);
+        ctx.drawImage(ai, 0, 0);
         ok();
       };
       im.onerror = fail; im.src = dataUrl;
