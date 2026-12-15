@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Врата в моята стая</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Врата в моята стая</h1>
+    <p class="sub">Качете снимка на стаята, нагласете ъглите на отвора и изберете врата.</p>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <div class="empty" id="empty">
+        <p><strong>Снимайте вратата или отвора право срещу тях</strong>, от 2–3 метра, така че да се вижда и подът.</p>
+        <label class="btn primary">Качи снимка<input type="file" id="file" accept="image/*" hidden></label>
+      </div>
+      <div class="canvas-wrap" id="wrap" hidden>
+        <canvas id="view"></canvas>
+        <svg id="overlay"></svg>
+      </div>
+      <p class="hint" id="hint" hidden>Плъзнете четирите точки до външните ъгли на касата или отвора. Долните две – на пода.</p>
+    </section>
+
+    <aside class="panel">
+      <h2>Врати</h2>
+      <div class="doors" id="doors"></div>
+      <div class="actions">
+        <button class="btn" id="compare" disabled>Задръж за „преди“</button>
+        <button class="btn" id="ai" disabled>Довърши с AI</button>
+        <button class="btn" id="download" disabled>Изтегли</button>
+        <label class="btn link">Друга снимка<input type="file" id="file2" accept="image/*" hidden></label>
+      </div>
+      <p class="status" id="status"></p>
+      <p class="note">Кадърът е ориентировъчен, не е замерване. Снимката ви остава в браузъра. Изпраща се само ако натиснете „Довърши с AI“.</p>
+    </aside>
+  </main>
+
+  <script src="/geom.js"></script>
+  <script src="/compose.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

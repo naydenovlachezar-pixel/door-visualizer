@@ -1,0 +1,9 @@
+{
+  "name": "door-visualizer",
+  "private": true,
+  "description": "Визуализатор за интериорни врати: клиентът качва снимка на стая, избира врата и я вижда в отвора си. Отделен продукт, без общ код, база или ключове с TileTry.",
+  "scripts": {
+    "test": "node --test 'test/*.test.js'"
+  },
+  "engines": { "node": ">=20" }
+}
