@@ -1,5 +1,13 @@
 {
   "cleanUrls": true,
-  "regions": ["fra1"],
-  "functions": { "api/render.js": { "maxDuration": 300, "memory": 1024 } }
+  "regions": [
+    "fra1"
+  ],
+  "functions": {
+    "api/render.js": {
+      "maxDuration": 300,
+      "memory": 1024,
+      "includeFiles": "{catalog.json,doors/**}"
+    }
+  }
 }

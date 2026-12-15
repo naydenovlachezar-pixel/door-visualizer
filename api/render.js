@@ -74,7 +74,8 @@ module.exports = async function handler(req, res) {
 
   const photo = dataUrl(body.image, ['image/jpeg', 'image/png', 'image/webp']);
   const mask = body.mask ? dataUrl(body.mask, ['image/png']) : null;
-  const door = doorImage(String(body.door || ''));
+  let door = null;
+  try { door = doorImage(String(body.door || '')); } catch (e) { console.error('door', e.message); }
   if (!photo || !door || (body.mask && !mask)) { used--; return send(400, { error: 'bad_request' }); }
 
   const fd = new FormData();
