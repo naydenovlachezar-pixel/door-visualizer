@@ -34,17 +34,19 @@
   track('open');
 
   // ---------- catalog ----------
-  fetch('/catalog.json').then((r) => r.json()).then((cat) => {
-    st.catalog = cat;
-    cat.doors.forEach((d) => {
-      const b = document.createElement('button');
-      b.className = 'door'; b.type = 'button'; b.dataset.id = d.id;
-      b.innerHTML = `<img alt="" src="/${d.image}"><b></b><span></span>`;
-      b.querySelector('b').textContent = d.name;
-      b.querySelector('span').textContent = `${d.finish} · €${d.price_eur.toFixed(2)}`;
-      b.onclick = () => pickDoor(d.id);
-      $('doors').appendChild(b);
-    });
+  // catalog.json: the sample rooms; doors.json: every interior door of the store with each colour
+  // (scripts/import_floordecor.py), the photo cut out by the store's own CDN.
+  const SIZES = [60, 70, 80, 90];          // leaf width, cm
+  const FRAME_EXTRA = 46;                  // outer frame width = leaf + 46 mm (ERKADO)
+  const PAGE = 24;
+  st.size = 80; st.sizeAuto = true; st.shown = PAGE;
+  const params = new URLSearchParams(location.search);
+
+  Promise.all([fetch('/catalog.json').then((r) => r.json()), fetch('/doors.json').then((r) => r.json())]).then(([cat, inv]) => {
+    st.catalog = cat; st.shop = inv.shop;
+    st.models = inv.models;
+    st.byId = new Map();
+    inv.models.forEach((m) => m.v.forEach((v) => st.byId.set('fd-' + v.id, { m, v })));
     (cat.rooms || []).forEach((r) => ['rooms', 'rooms2'].forEach((box) => {
       const b = document.createElement('button');
       b.className = 'room'; b.type = 'button'; b.dataset.id = r.id;
@@ -53,39 +55,154 @@
       b.onclick = () => { markRoom(r.id); st.room = r.id; track('sample'); loadPhoto('/' + r.image, r.quad); };
       $(box).appendChild(b);
     }));
-    pickDoor(cat.doors[0].id);
+    // ?door=<variant id> or ?door=<product handle> (links from the store's product pages)
+    const want = params.get('door');
+    let first = want && (st.byId.get('fd-' + want) || (() => { const m = inv.models.find((x) => x.h === want); return m && { m, v: m.v[0] }; })());
+    if (!first) first = { m: inv.models.find((x) => /baldur 6/i.test(x.name)) || inv.models[0] };
+    if (!first.v) first.v = first.m.v[0];
+    renderModels();
+    pickDoor('fd-' + first.v.id);
   });
 
-  const door = () => st.catalog.doors.find((x) => x.id === st.doorId);
+  const imgUrl = (v, width) => `${st.shop}/cdn/shop/files/${encodeURIComponent(v.img)}?crop=region&crop_left=${v.crop[0]}&crop_top=${v.crop[1]}&crop_width=${v.crop[2]}&crop_height=${v.crop[3]}&width=${width}`;
+  const norm = (t) => t.toLowerCase().replace(/ерkado|erkado|врата|интериорн\S*|фурнирован\S*|лакирана|[-–]/g, ' ').replace(/\s+/g, ' ').trim();
+  const shortName = (m) => m.name.replace(/^(Фурнирован\S* интериорн\S* врат\S*|Лакирана врата ERKADO|Врата ERKADO|Лакирана врата)\s*[-–]?\s*/i, '');
+  const priceFrom = (m) => Math.min(...m.v.map((v) => v.price));
+
+  function filtered() {
+    const q = norm($('q').value || '');
+    if (!q) return st.models;
+    return st.models.filter((m) => norm(m.name + ' ' + m.v.map((v) => v.finish).join(' ')).includes(q));
+  }
+  function renderModels() {
+    const list = filtered(), box = $('doors');
+    box.innerHTML = '';
+    list.slice(0, st.shown).forEach((m) => {
+      const b = document.createElement('button');
+      b.className = 'door'; b.type = 'button'; b.dataset.h = m.h;
+      b.innerHTML = `<img alt="" loading="lazy" src="${imgUrl(m.v[0], 160)}"><b></b><span></span>`;
+      b.querySelector('b').textContent = shortName(m);
+      b.querySelector('span').textContent = `${m.v.length} цвята · от €${priceFrom(m).toFixed(0)}`;
+      b.onclick = () => pickDoor('fd-' + m.v[0].id);
+      box.appendChild(b);
+    });
+    $('more').hidden = list.length <= st.shown;
+    $('count').textContent = list.length ? `${list.length} модела` : 'Няма такава врата.';
+    markDoor();
+  }
+  $('q').addEventListener('input', () => { st.shown = PAGE; renderModels(); });
+  $('more').onclick = () => { st.shown += PAGE; renderModels(); };
+
+  function markDoor() {
+    const cur = st.byId && st.byId.get(st.doorId);
+    document.querySelectorAll('.door').forEach((b) => b.classList.toggle('on', !!cur && b.dataset.h === cur.m.h));
+  }
+
+  const door = () => st.byId.get(st.doorId);
   const markRoom = (id) => document.querySelectorAll('.room').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
 
+  // the photo is of the 80 cm door; other widths keep the frame and stretch only the leaf between them
+  function resized(im, sizeCm) {
+    const W0 = im.naturalWidth, H0 = im.naturalHeight;
+    const mm80 = 800 + FRAME_EXTRA, mmS = sizeCm * 10 + FRAME_EXTRA;
+    const W = Math.round(W0 * mmS / mm80);
+    const c = document.createElement('canvas'); c.width = W; c.height = H0;
+    const x = c.getContext('2d');
+    const f = Math.round(W0 * 0.075); // frame band (left and right)
+    if (sizeCm === 80) x.drawImage(im, 0, 0);
+    else {
+      x.drawImage(im, 0, 0, f, H0, 0, 0, f, H0);
+      x.drawImage(im, f, 0, W0 - 2 * f, H0, f, 0, W - 2 * f, H0);
+      x.drawImage(im, W0 - f, 0, f, H0, W - f, 0, f, H0);
+    }
+    return c;
+  }
+
   function loadDoor(id) {
-    if (st.doorImg[id]) return Promise.resolve(st.doorImg[id]);
-    const d = st.catalog.doors.find((x) => x.id === id);
+    const key = id + '@' + st.size;
+    if (st.doorImg[key]) return Promise.resolve(st.doorImg[key]);
+    const d = st.byId.get(id);
     return new Promise((ok, fail) => {
       const im = new Image();
+      im.crossOrigin = 'anonymous';
       im.onload = () => {
-        const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
-        const x = c.getContext('2d');
-        x.drawImage(im, 0, 0);
+        const c = resized(im, st.size);
+        const x = c.getContext('2d', { willReadFrequently: true });
         const plain = x.getImageData(0, 0, c.width, c.height);
-        x.setTransform(-1, 0, 0, 1, c.width, 0); x.drawImage(im, 0, 0);
-        const mirrored = x.getImageData(0, 0, c.width, c.height);
-        st.doorImg[id] = { plain, mirrored, mm: d.size_mm };
-        ok(st.doorImg[id]);
+        const m = document.createElement('canvas'); m.width = c.width; m.height = c.height;
+        const mx = m.getContext('2d', { willReadFrequently: true });
+        mx.setTransform(-1, 0, 0, 1, c.width, 0); mx.drawImage(c, 0, 0);
+        const mirrored = mx.getImageData(0, 0, c.width, c.height);
+        st.doorImg[key] = { plain, mirrored, mm: [st.size * 10 + FRAME_EXTRA, d.v.mm[1]] };
+        ok(st.doorImg[key]);
       };
-      im.onerror = fail; im.src = '/' + d.image;
+      im.onerror = fail; im.src = imgUrl(d.v, 600);
     });
   }
+  const curImg = () => st.doorImg[st.doorId + '@' + st.size];
 
   async function pickDoor(id) {
     st.doorId = id;
-    document.querySelectorAll('.door').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
-    $('shop').href = door().url;
-    await loadDoor(id);
+    const d = door();
+    markDoor();
+    // colours of this model
+    const sel = $('finish');
+    sel.innerHTML = '';
+    d.m.v.forEach((v) => { const o = document.createElement('option'); o.value = 'fd-' + v.id; o.textContent = `${v.finish} · €${v.price.toFixed(2)}`; sel.appendChild(o); });
+    sel.value = id;
+    $('picked').textContent = shortName(d.m);
+    $('shop').href = `${st.shop}/products/${d.m.h}?variant=${d.v.id}`;
+    status('Зареждам вратата…');
+    try { await loadDoor(id); } catch { status('Снимката на вратата не се зареди.', true); return; }
+    if (st.doorId !== id) return;
+    status('');
     recompose();
     if (st.mode === 'view') status(hintView());
   }
+  $('finish').onchange = (e) => pickDoor(e.target.value);
+
+  // ---------- size ----------
+  SIZES.forEach((cm) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'size'; b.dataset.cm = cm; b.textContent = cm;
+    b.onclick = () => { st.sizeAuto = false; fitQuadTo(cm); setSize(cm); };
+    $('sizes').appendChild(b);
+  });
+  async function setSize(cm) {
+    st.size = cm;
+    document.querySelectorAll('.size').forEach((b) => b.classList.toggle('on', +b.dataset.cm === cm));
+    if (!st.doorId) return;
+    await loadDoor(st.doorId);
+    recompose();
+  }
+  // the size that fits the marked opening best (its width over its height, the frame being 2089 mm tall)
+  function fitSize() {
+    if (!st.quad) return null;
+    const q = st.quad, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const ratio = (d(q[0], q[1]) + d(q[3], q[2])) / (d(q[0], q[3]) + d(q[1], q[2]));
+    const mm = ratio * 2089 - FRAME_EXTRA;
+    return SIZES.reduce((a, b) => (Math.abs(b * 10 - mm) < Math.abs(a * 10 - mm) ? b : a));
+  }
+  // a chosen size other than the opening's: the door gets that width, standing in the middle of the opening
+  function fitQuadTo(cm) {
+    if (!st.quad) return;
+    const ratio = (cm * 10 + FRAME_EXTRA) / 2089;
+    const q = st.quad, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const hgt = (d(q[0], q[3]) + d(q[1], q[2])) / 2, wid = (d(q[0], q[1]) + d(q[3], q[2])) / 2;
+    const k = (ratio * hgt) / wid;
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const scale = (p, m) => [m[0] + (p[0] - m[0]) * k, m[1] + (p[1] - m[1]) * k];
+    const mt = mid(q[0], q[1]), mb = mid(q[3], q[2]);
+    st.quad = [scale(q[0], mt), scale(q[1], mt), scale(q[2], mb), scale(q[3], mb)];
+    if (st.mode === 'edit') drawOverlay();
+    $('size-hint').textContent = `Вратата е ${cm} см, в средата на отвора. Преместете точките, ако трябва.`;
+  }
+  function autoSize() {
+    const s = fitSize();
+    $('size-hint').textContent = s ? `Отворът изглежда за врата ${s} см.` : '';
+    if (s && st.sizeAuto && s !== st.size) setSize(s);
+  }
+  setSize(80);
 
   $('flip').onclick = () => { st.flip = !st.flip; $('flip').textContent = st.flip ? 'Панти: отляво' : 'Панти: отдясно'; recompose(); };
 
@@ -108,10 +225,15 @@
       bctx.drawImage(im, 0, 0, w, h);
       st.original = bctx.getImageData(0, 0, w, h);
       st.photo = { data: st.original.data, width: w, height: h };
-      st.quad = quad ? quad.map(([x, y]) => [x * w, y * h]) : defaultQuad(w, h);
+      let found = null;
+      if (!quad) { try { found = DoorDetect.detect(st.original); } catch { found = null; } }
+      const q = quad || found;
+      st.quad = q ? q.map(([x, y]) => [x * w, y * h]) : defaultQuad(w, h);
       $('empty').hidden = true; $('wrap').hidden = false;
       setMode('edit');
+      if (q) { st.sizeAuto = true; autoSize(); }
       recompose();
+      if (!quad) status(found ? 'Намерих отвора. Проверете точките и ги поправете, ако трябва.' : 'Не открих отвора сам. Плъзнете четирите точки до ъглите му.');
     };
     im.onerror = () => status('Снимката не може да се отвори.', true);
     im.src = url;
@@ -119,7 +241,7 @@
 
   // a door-shaped quad in the middle, standing on the lower part of the photo
   function defaultQuad(w, h) {
-    const mm = (st.doorImg[st.doorId] && st.doorImg[st.doorId].mm) || [846, 2089];
+    const mm = (curImg() && curImg().mm) || [846, 2089];
     const dh = h * 0.55, dw = dh * mm[0] / mm[1];
     const x0 = (w - dw) / 2, y1 = h * 0.86, y0 = y1 - dh;
     return [[x0, y0], [x0 + dw, y0], [x0 + dw, y1], [x0, y1]];
@@ -127,14 +249,14 @@
 
   // ---------- compose (free, in the browser) ----------
   function recompose() {
-    if (!st.photo || !st.doorImg[st.doorId]) return;
+    if (!st.photo || !curImg()) return;
     st.ai = false;
-    const di = st.doorImg[st.doorId][st.flip ? 'mirrored' : 'plain'];
+    const di = curImg()[st.flip ? 'mirrored' : 'plain'];
     try {
       const r = DoorCompose.compose(st.photo, { data: di.data, width: di.width, height: di.height }, st.quad);
       st.composed = new ImageData(r.image.data, r.image.width, r.image.height);
       ctx.putImageData(st.composed, 0, 0);
-      if (st.mode === 'edit') status('');
+      if (st.mode === 'edit' && $('status').classList.contains('err')) status('');
     } catch (e) {
       st.composed = null;
       ctx.putImageData(st.original, 0, 0);
@@ -178,7 +300,7 @@
     st.quad[drag] = [Math.max(0, Math.min(view.width, x)), Math.max(0, Math.min(view.height, y))];
     drawOverlay();
   });
-  const end = () => { if (drag == null) return; drag = null; recompose(); };
+  const end = () => { if (drag == null) return; drag = null; autoSize(); recompose(); };
   overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
 
   // ---------- before / after slider (view mode) ----------
@@ -215,7 +337,7 @@
       src.getContext('2d').putImageData(st.composed, 0, 0);
       const img = scaled(src, w, h).toDataURL('image/jpeg', 0.92);
       const mask = ringMask(w, h, q).toDataURL('image/png');
-      const r = await fetch('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: img, mask, door: st.doorId, code, ref: REF, visitor: VISITOR, room: st.room }) });
+      const r = await fetch('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: img, mask, door: st.doorId, size: st.size, code, ref: REF, visitor: VISITOR, room: st.room }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { localStorage.removeItem('dv-code'); throw new Error('Грешен код.'); }
       if (!r.ok) throw new Error(j.error === 'daily_limit' ? 'Дневният лимит е изчерпан.' : j.error === 'too_many' ? 'Твърде много опити, опитайте след малко.' : 'AI не отговори. Опитайте пак.');

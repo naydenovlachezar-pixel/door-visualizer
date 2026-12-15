@@ -48,11 +48,21 @@ function dataUrl(s, types) {
   return buf.length && buf.length <= MAX_BYTES ? { type: m[1], buf } : null;
 }
 
-function doorImage(id) {
-  const cat = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'catalog.json'), 'utf8'));
-  const d = cat.doors.find((x) => x.id === id);
-  if (!d) return null;
-  return { buf: fs.readFileSync(path.join(process.cwd(), d.image)), name: path.basename(d.image) };
+// The door's own photo for the model, cut out by the store's CDN (doors.json from scripts/import_floordecor.py).
+let INV = null;
+async function doorImage(id) {
+  if (!INV) INV = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'doors.json'), 'utf8'));
+  const vid = +String(id).replace(/^fd-/, '');
+  for (const m of INV.models) {
+    const v = m.v.find((x) => x.id === vid);
+    if (!v) continue;
+    const c = v.crop;
+    const url = `${INV.shop}/cdn/shop/files/${encodeURIComponent(v.img)}?crop=region&crop_left=${c[0]}&crop_top=${c[1]}&crop_width=${c[2]}&crop_height=${c[3]}&width=600`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('door photo ' + r.status);
+    return { buf: Buffer.from(await r.arrayBuffer()), name: 'door.jpg' };
+  }
+  return null;
 }
 
 async function readJson(req) {
@@ -77,7 +87,7 @@ module.exports = async function handler(req, res) {
   const photo = dataUrl(body.image, ['image/jpeg', 'image/png', 'image/webp']);
   const mask = body.mask ? dataUrl(body.mask, ['image/png']) : null;
   let door = null;
-  try { door = doorImage(String(body.door || '')); } catch (e) { console.error('door', e.message); }
+  try { door = await doorImage(String(body.door || '')); } catch (e) { console.error('door', e.message); }
   if (!photo || !door || (body.mask && !mask)) { used--; return send(400, { error: 'bad_request' }); }
 
   const fd = new FormData();

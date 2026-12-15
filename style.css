@@ -17,11 +17,19 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; pa
 .hint { margin: 10px 2px 0; color: #6b665e; font-size: 14px; }
 .panel { background: #fff; border-radius: 12px; padding: 14px; position: sticky; top: 12px; }
 .panel h2 { margin: 0 0 10px; font-size: 16px; }
-.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.door { border: 2px solid transparent; border-radius: 10px; padding: 6px; background: #f6f4f0; cursor: pointer; text-align: left; font: inherit; }
+.doors { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+.field { display: block; font-size: 13px; color: #4a463f; margin: 0 0 10px; }
+.field select { display: block; width: 100%; margin-top: 4px; padding: 7px 8px; border: 1px solid #cfc9bf; border-radius: 8px; font: inherit; background: #fff; }
+.field small, .count { display: block; font-size: 12px; color: #8a857c; margin-top: 4px; }
+.sizes { display: flex; gap: 6px; margin-top: 4px; }
+.size { flex: 1; border: 1px solid #cfc9bf; background: #fff; border-radius: 8px; padding: 6px 0; font: inherit; cursor: pointer; }
+.size.on { background: #1f1d1a; color: #fff; border-color: #1f1d1a; }
+.search { width: 100%; padding: 8px 10px; border: 1px solid #cfc9bf; border-radius: 8px; font: inherit; margin: 4px 0 0; }
+#picked { font-weight: 600; }
+.door { border: 2px solid transparent; border-radius: 10px; padding: 4px; background: #f6f4f0; cursor: pointer; text-align: left; font: inherit; }
 .door img { width: 100%; aspect-ratio: 1 / 2.2; object-fit: contain; background: #fff; border-radius: 6px; }
-.door b { display: block; font-size: 13px; margin-top: 4px; }
-.door span { display: block; font-size: 12px; color: #6b665e; }
+.door b { display: block; font-size: 12px; margin-top: 4px; line-height: 1.2; }
+.door span { display: block; font-size: 11px; color: #6b665e; }
 .door.on { border-color: #1f1d1a; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .btn { display: inline-block; border: 1px solid #1f1d1a; background: #fff; color: #1f1d1a; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer; }
