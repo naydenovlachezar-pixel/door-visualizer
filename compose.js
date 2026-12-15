@@ -47,38 +47,64 @@
   }
 
   // Relative brightness of the wall beside the quad, per row (left and right strips 12–40 px outside).
+  // Only the smooth fall-off of the light is kept: a quadratic fitted to the per-row medians, with rows
+  // that stand out (a light switch, furniture, the skirting board) left out of the fit, so nothing
+  // on the wall can print a band across the door.
   function wallShading(img, quad, y0, y1) {
     const { data, width } = img;
-    const rows = new Float32Array(y1 - y0);
+    const n = y1 - y0;
+    const pts = [];
     const lr = [];
+    const strip = [];
     for (let y = y0; y < y1; y++) {
-      let s = 0, n = 0, sl = 0, nl = 0, sr = 0, nr = 0;
+      strip.length = 0;
+      let sl = 0, nl = 0, sr = 0, nr = 0;
       const xl = G.edgeX(quad, y, 'left'), xr = G.edgeX(quad, y, 'right');
       for (let x = Math.round(xl - 40); x < xl - 12; x++) {
-        if (x < 0 || x >= width) continue; const l = lumAt(data, (y * width + x) * 4); s += l; n++; sl += l; nl++;
+        if (x < 0 || x >= width) continue; const l = lumAt(data, (y * width + x) * 4); strip.push(l); sl += l; nl++;
       }
       for (let x = Math.round(xr + 12); x < xr + 40; x++) {
-        if (x < 0 || x >= width) continue; const l = lumAt(data, (y * width + x) * 4); s += l; n++; sr += l; nr++;
+        if (x < 0 || x >= width) continue; const l = lumAt(data, (y * width + x) * 4); strip.push(l); sr += l; nr++;
       }
-      rows[y - y0] = n ? s / n : NaN;
       lr.push([nl ? sl / nl : NaN, nr ? sr / nr : NaN]);
+      // the skirting board and the floor line: the bottom 10% of the door take no part in the fit
+      if (strip.length && y - y0 < n * 0.9) { strip.sort((p, q) => p - q); pts.push([(y - y0) / n, strip[strip.length >> 1]]); }
     }
-    // smooth along the height (box blur ±25 rows), then normalise to the median
-    const sm = new Float32Array(rows.length);
-    for (let i = 0; i < rows.length; i++) {
-      let s = 0, n = 0;
-      for (let k = Math.max(0, i - 25); k < Math.min(rows.length, i + 26); k++) if (!isNaN(rows[k])) { s += rows[k]; n++; }
-      sm[i] = n ? s / n : 1;
+    let coef = null, use = pts;
+    for (let it = 0; it < 3 && use.length >= 10; it++) {
+      coef = fitQuadratic(use);
+      const res = pts.map(([t, v]) => Math.abs(v - (coef[0] + coef[1] * t + coef[2] * t * t)));
+      const mad = res.slice().sort((p, q) => p - q)[res.length >> 1] || 1;
+      use = pts.filter((p, k) => res[k] <= 2.5 * mad + 1);
     }
-    const sorted = Array.from(sm).sort((a, b) => a - b);
-    const med = sorted[sorted.length >> 1] || 1;
-    for (let i = 0; i < sm.length; i++) sm[i] = Math.max(0.85, Math.min(1.1, sm[i] / med));
+    const sm = new Float32Array(n);
+    if (!coef) sm.fill(1);
+    else {
+      for (let i = 0; i < n; i++) { const t = Math.min(1, i / n); sm[i] = coef[0] + coef[1] * t + coef[2] * t * t; }
+      const sorted = Array.from(sm).sort((p, q) => p - q);
+      const med = sorted[sorted.length >> 1] || 1;
+      for (let i = 0; i < n; i++) sm[i] = Math.max(0.88, Math.min(1.06, sm[i] / med));
+    }
     // left-right balance: how much brighter one side of the wall is than the other
     const L = lr.map((p) => p[0]).filter((v) => !isNaN(v)).sort((a, b) => a - b);
     const R = lr.map((p) => p[1]).filter((v) => !isNaN(v)).sort((a, b) => a - b);
     const lm = L.length ? L[L.length >> 1] : 1, rm = R.length ? R[R.length >> 1] : 1;
     const tilt = lm && rm ? Math.max(-0.08, Math.min(0.08, (rm - lm) / ((lm + rm) / 2) / 2)) : 0;
     return { rows: sm, tilt };
+  }
+
+  // least squares v = a + b t + c t^2
+  function fitQuadratic(pts) {
+    let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, v0 = 0, v1 = 0, v2 = 0;
+    for (const [t, v] of pts) { const t2 = t * t; s0++; s1 += t; s2 += t2; s3 += t2 * t; s4 += t2 * t2; v0 += v; v1 += v * t; v2 += v * t2; }
+    const M = [[s0, s1, s2, v0], [s1, s2, s3, v1], [s2, s3, s4, v2]];
+    for (let c = 0; c < 3; c++) {
+      let p = c; for (let r = c + 1; r < 3; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      if (Math.abs(M[c][c]) < 1e-9) return [v0 / s0, 0, 0];
+      for (let r = 0; r < 3; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k < 4; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return [M[0][3] / M[0][0], M[1][3] / M[1][1], M[2][3] / M[2][2]];
   }
 
   // How bright a white surface is around the opening: the 95th percentile of the band around the quad
