@@ -41,6 +41,10 @@
   const PAGE = 24;
   st.size = 80; st.sizeAuto = true; st.shown = PAGE;
   const params = new URLSearchParams(location.search);
+  // the AI finishing pass is ours only: ?ai=1 turns it on in this browser, ?ai=0 off
+  if (params.has('ai')) localStorage.setItem('dv-ai', params.get('ai') === '1' ? '1' : '0');
+  const AI_ON = localStorage.getItem('dv-ai') === '1';
+  document.body.classList.toggle('no-ai', !AI_ON);
 
   Promise.all([fetch('/catalog.json').then((r) => r.json()), fetch('/doors.json').then((r) => r.json())]).then(([cat, inv]) => {
     st.catalog = cat; st.shop = inv.shop;
@@ -282,7 +286,7 @@
   }
   const hintView = () => (st.ai
     ? 'Довършено с AI. Плъзнете чертата за „преди / след“.'
-    : 'Плъзнете чертата за „преди / след“. „Довърши с AI“ добавя сенките и дълбочината на отвора.');
+    : AI_ON ? 'Плъзнете чертата за „преди / след“. „Довърши с AI“ добавя сенките и дълбочината на отвора.' : 'Плъзнете чертата за „преди / след“.');
   $('done').onclick = () => { if (st.composed) { setMode('view'); track('view'); } };
   $('shop').addEventListener('click', () => track('shop'));
   $('edit').onclick = () => { if (st.ai) recompose(); setMode('edit'); };

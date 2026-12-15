@@ -71,3 +71,4 @@ body[data-mode="view"] #before { display: block; }
 #split span:last-child { left: 8px; }
 body:not([data-mode="view"]) .view-only { display: none; }
 body:not([data-mode="edit"]) .edit-only { display: none; }
+body.no-ai #ai { display: none !important; }
