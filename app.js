@@ -150,10 +150,7 @@
     const d = door();
     markDoor();
     // colours of this model
-    const sel = $('finish');
-    sel.innerHTML = '';
-    d.m.v.forEach((v) => { const o = document.createElement('option'); o.value = 'fd-' + v.id; o.textContent = `${v.finish} · €${v.price.toFixed(2)}`; sel.appendChild(o); });
-    sel.value = id;
+    renderFinishes(d);
     $('picked').textContent = shortName(d.m);
     $('p-finish').textContent = d.v.finish;
     $('p-price').textContent = `€${d.v.price.toFixed(2)}`;
@@ -166,7 +163,42 @@
     recompose();
     if (st.mode === 'view') status(hintView());
   }
-  $('finish').onchange = (e) => pickDoor(e.target.value);
+  // colour picker: a list with a small picture of each colour, grouped by surface (GREKO, PREMIUM, CPL…)
+  function renderFinishes(d) {
+    $('fb-img').src = imgUrl(d.v, 80);
+    $('fb-name').textContent = d.v.finish;
+    $('fb-price').textContent = `€${d.v.price.toFixed(2)} · ${d.m.v.length} цвята`;
+    const list = $('finish-list');
+    list.innerHTML = '';
+    const groups = new Map();
+    d.m.v.forEach((v) => {
+      const m = /^(.*?)(?:\s*-\s*|\s+)(\S.*)$/.exec(v.finish);
+      const g = d.m.v.length > 8 && m && /^[A-ZА-Я0-9 .\/]+$/.test(m[1]) ? m[1] : '';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(v);
+    });
+    groups.forEach((vs, g) => {
+      if (g) { const h = document.createElement('div'); h.className = 'picker-group'; h.textContent = g; list.appendChild(h); }
+      vs.forEach((v) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.role = 'option'; b.className = 'picker-opt' + (v.id === d.v.id ? ' on' : '');
+        b.innerHTML = `<img alt="" loading="lazy" src="${imgUrl(v, 80)}"><span></span><em></em>`;
+        b.querySelector('span').textContent = g ? v.finish.slice(g.length).replace(/^\s*-?\s*/, '') : v.finish;
+        b.querySelector('em').textContent = `€${v.price.toFixed(0)}`;
+        b.onclick = () => { openPicker(false); pickDoor('fd-' + v.id); };
+        list.appendChild(b);
+      });
+    });
+  }
+  function openPicker(on) {
+    $('finish-list').hidden = !on;
+    $('finish-btn').setAttribute('aria-expanded', on ? 'true' : 'false');
+    $('picker').classList.toggle('open', on);
+    if (on) { const cur = $('finish-list').querySelector('.on'); if (cur) cur.scrollIntoView({ block: 'nearest' }); }
+  }
+  $('finish-btn').onclick = () => openPicker($('finish-list').hidden);
+  document.addEventListener('click', (e) => { if (!e.target.closest('#picker')) openPicker(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openPicker(false); });
 
   // ---------- size ----------
   SIZES.forEach((cm) => {

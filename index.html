@@ -56,7 +56,14 @@
             <a id="shop" href="#" target="_blank" rel="noopener">Виж в магазина ›</a>
           </div>
         </div>
-        <label class="field">Цвят<select id="finish"></select></label>
+        <div class="field">Цвят
+          <div class="picker" id="picker">
+            <button type="button" class="picker-btn" id="finish-btn" aria-haspopup="listbox" aria-expanded="false">
+              <img id="fb-img" alt=""><span><b id="fb-name"></b><small id="fb-price"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="picker-list" id="finish-list" role="listbox" hidden></div>
+          </div>
+        </div>
         <div class="field">Ширина на крилото, см<div class="seg" id="sizes"></div><small id="size-hint"></small></div>
         <div class="field">Панти<div class="seg" id="hinges">
           <button type="button" data-flip="1">Отляво</button><button type="button" data-flip="0" class="on">Отдясно</button>

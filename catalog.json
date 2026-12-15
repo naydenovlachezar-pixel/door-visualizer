@@ -3,7 +3,7 @@
   "rooms": [
     {
       "id": "hol-tsvetni-kartini",
-      "name": "Хол с картини",
+      "name": "Хол",
       "image": "rooms/hol-tsvetni-kartini.jpg",
       "thumb": "rooms/hol-tsvetni-kartini-thumb.jpg",
       "quad": [
@@ -51,7 +51,7 @@
     },
     {
       "id": "hol-lamperiya",
-      "name": "Хол с ламперия",
+      "name": "Ламели",
       "image": "rooms/hol-lamperiya.jpg",
       "thumb": "rooms/hol-lamperiya-thumb.jpg",
       "quad": [
