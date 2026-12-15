@@ -18,6 +18,8 @@
       <div class="empty" id="empty">
         <p><strong>Снимайте вратата или отвора право срещу тях</strong>, от 2–3 метра, така че да се вижда и подът.</p>
         <label class="btn primary">Качи снимка<input type="file" id="file" accept="image/*" hidden></label>
+        <p class="or">или пробвайте в примерна стая</p>
+        <div class="rooms" id="rooms"></div>
       </div>
       <div class="canvas-wrap" id="wrap" hidden>
         <canvas id="view"></canvas>
@@ -35,6 +37,8 @@
         <button class="btn" id="download" disabled>Изтегли</button>
         <label class="btn link">Друга снимка<input type="file" id="file2" accept="image/*" hidden></label>
       </div>
+      <h2 class="rooms-title">Примерни стаи</h2>
+      <div class="rooms small" id="rooms2"></div>
       <p class="status" id="status"></p>
       <p class="note">Кадърът е ориентировъчен, не е замерване. Снимката ви остава в браузъра. Изпраща се само ако натиснете „Довърши с AI“.</p>
     </aside>

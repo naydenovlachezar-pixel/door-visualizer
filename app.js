@@ -22,8 +22,22 @@
       b.onclick = () => pickDoor(d.id);
       box.appendChild(b);
     });
+    (cat.rooms || []).forEach((r) => ['rooms', 'rooms2'].forEach((box) => {
+      const b = document.createElement('button');
+      b.className = 'room'; b.type = 'button'; b.dataset.id = r.id;
+      b.innerHTML = `<img alt="" loading="lazy" src="/${r.thumb}"><span></span>`;
+      b.querySelector('span').textContent = r.name;
+      b.onclick = () => loadSample(r);
+      $(box).appendChild(b);
+    }));
     pickDoor(cat.doors[0].id);
   });
+
+  // a sample room with its doorway already marked
+  function loadSample(r) {
+    document.querySelectorAll('.room').forEach((b) => b.classList.toggle('on', b.dataset.id === r.id));
+    loadPhoto('/' + r.image, r.quad);
+  }
 
   function loadDoor(id) {
     if (st.doorImg[id]) return Promise.resolve(st.doorImg[id]);
@@ -48,13 +62,18 @@
   }
 
   // ---------- photo ----------
-  [$('file'), $('file2')].forEach((inp) => inp.addEventListener('change', (e) => { const f = e.target.files[0]; if (f) loadPhoto(f); e.target.value = ''; }));
+  [$('file'), $('file2')].forEach((inp) => inp.addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (f) { document.querySelectorAll('.room').forEach((b) => b.classList.remove('on')); loadPhoto(f); }
+    e.target.value = '';
+  }));
 
-  function loadPhoto(file) {
-    const url = URL.createObjectURL(file);
+  // src: a File (the customer's photo) or a URL (a sample room); quad: optional corners as fractions of the photo
+  function loadPhoto(src, quad) {
+    const url = typeof src === 'string' ? src : URL.createObjectURL(src);
     const im = new Image();
     im.onload = () => {
-      URL.revokeObjectURL(url);
+      if (typeof src !== 'string') URL.revokeObjectURL(url);
       const s = Math.min(1, MAX_SIDE / Math.max(im.naturalWidth, im.naturalHeight));
       const w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s);
       view.width = w; view.height = h;
@@ -62,7 +81,7 @@
       const id = ctx.getImageData(0, 0, w, h);
       st.photo = { data: id.data, width: w, height: h };
       st.original = id;
-      st.quad = defaultQuad(w, h);
+      st.quad = quad ? quad.map(([x, y]) => [x * w, y * h]) : defaultQuad(w, h);
       $('empty').hidden = true; $('wrap').hidden = false; $('hint').hidden = false;
       ['compare', 'ai', 'download'].forEach((k) => { $(k).disabled = false; });
       status('');

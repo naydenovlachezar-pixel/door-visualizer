@@ -9,7 +9,10 @@
       "url": "https://floor-decor.bg/products/lakirana-vrata-erkado-baldur-6?variant=44786050564363",
       "image": "doors/baldur6-titanium-white.jpg",
       "frame": "rebated",
-      "size_mm": [846, 2089]
+      "size_mm": [
+        846,
+        2089
+      ]
     },
     {
       "id": "baldur6-cashmere",
@@ -19,7 +22,108 @@
       "url": "https://floor-decor.bg/products/lakirana-vrata-erkado-baldur-6?variant=52674182283531",
       "image": "doors/baldur6-cashmere.jpg",
       "frame": "flush",
-      "size_mm": [846, 2089]
+      "size_mm": [
+        846,
+        2089
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "hol-tsvetni-kartini",
+      "name": "Хол с картини",
+      "image": "rooms/hol-tsvetni-kartini.jpg",
+      "thumb": "rooms/hol-tsvetni-kartini-thumb.jpg",
+      "quad": [
+        [
+          0.292,
+          0.0605
+        ],
+        [
+          0.6807,
+          0.0605
+        ],
+        [
+          0.6807,
+          0.8428
+        ],
+        [
+          0.292,
+          0.8428
+        ]
+      ]
+    },
+    {
+      "id": "antre-mramor",
+      "name": "Антре",
+      "image": "rooms/antre-mramor.jpg",
+      "thumb": "rooms/antre-mramor-thumb.jpg",
+      "quad": [
+        [
+          0.348,
+          0.071
+        ],
+        [
+          0.633,
+          0.071
+        ],
+        [
+          0.633,
+          0.767
+        ],
+        [
+          0.348,
+          0.767
+        ]
+      ]
+    },
+    {
+      "id": "hol-lamperiya",
+      "name": "Хол с ламперия",
+      "image": "rooms/hol-lamperiya.jpg",
+      "thumb": "rooms/hol-lamperiya-thumb.jpg",
+      "quad": [
+        [
+          0.3569,
+          0.0925
+        ],
+        [
+          0.6447,
+          0.0925
+        ],
+        [
+          0.6447,
+          0.9253
+        ],
+        [
+          0.3569,
+          0.9253
+        ]
+      ]
+    },
+    {
+      "id": "remont-bial-portal",
+      "name": "Ремонт",
+      "image": "rooms/remont-bial-portal.jpg",
+      "thumb": "rooms/remont-bial-portal-thumb.jpg",
+      "quad": [
+        [
+          0.3558,
+          0.3412
+        ],
+        [
+          0.6358,
+          0.3406
+        ],
+        [
+          0.6358,
+          0.8619
+        ],
+        [
+          0.365,
+          0.855
+        ]
+      ]
     }
   ]
 }
