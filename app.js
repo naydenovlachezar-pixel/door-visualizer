@@ -17,6 +17,22 @@
   const before = $('before'), bctx = before.getContext('2d');
   const overlay = $('overlay');
 
+  // ---------- stats (no photos, no personal data) ----------
+  const urlRef = new URLSearchParams(location.search).get('ref');
+  if (urlRef) localStorage.setItem('dv-ref', urlRef.slice(0, 40));
+  const REF = localStorage.getItem('dv-ref') || null;
+  let VISITOR = localStorage.getItem('dv-visitor');
+  if (!VISITOR) { VISITOR = Math.random().toString(36).slice(2, 12); localStorage.setItem('dv-visitor', VISITOR); }
+  function track(kind, extra = {}) {
+    try {
+      const body = JSON.stringify({ kind, ref: REF, visitor: VISITOR, door: st.doorId, room: st.room, ...extra });
+      if (!navigator.sendBeacon || !navigator.sendBeacon('/api/event', new Blob([body], { type: 'application/json' }))) {
+        fetch('/api/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+      }
+    } catch { /* stats never break the page */ }
+  }
+  track('open');
+
   // ---------- catalog ----------
   fetch('/catalog.json').then((r) => r.json()).then((cat) => {
     st.catalog = cat;
@@ -34,7 +50,7 @@
       b.className = 'room'; b.type = 'button'; b.dataset.id = r.id;
       b.innerHTML = `<img alt="" loading="lazy" src="/${r.thumb}"><span></span>`;
       b.querySelector('span').textContent = r.name;
-      b.onclick = () => { markRoom(r.id); loadPhoto('/' + r.image, r.quad); };
+      b.onclick = () => { markRoom(r.id); st.room = r.id; track('sample'); loadPhoto('/' + r.image, r.quad); };
       $(box).appendChild(b);
     }));
     pickDoor(cat.doors[0].id);
@@ -76,7 +92,7 @@
   // ---------- photo ----------
   [$('file'), $('file2')].forEach((inp) => inp.addEventListener('change', (e) => {
     const f = e.target.files[0];
-    if (f) { markRoom(null); loadPhoto(f); }
+    if (f) { markRoom(null); st.room = 'own'; track('photo'); loadPhoto(f); }
     e.target.value = '';
   }));
 
@@ -138,7 +154,8 @@
   const hintView = () => (st.ai
     ? 'Довършено с AI. Плъзнете чертата за „преди / след“.'
     : 'Плъзнете чертата за „преди / след“. „Довърши с AI“ добавя сенките и дълбочината на отвора.');
-  $('done').onclick = () => { if (st.composed) setMode('view'); };
+  $('done').onclick = () => { if (st.composed) { setMode('view'); track('view'); } };
+  $('shop').addEventListener('click', () => track('shop'));
   $('edit').onclick = () => { if (st.ai) recompose(); setMode('edit'); };
 
   // ---------- handles (edit mode) ----------
@@ -180,6 +197,7 @@
   $('download').onclick = () => {
     const a = document.createElement('a');
     a.download = 'vrata-v-stayata.jpg'; a.href = view.toDataURL('image/jpeg', 0.92); a.click();
+    track('download');
   };
 
   // ---------- AI finishing pass (the only paid step) ----------
@@ -197,7 +215,7 @@
       src.getContext('2d').putImageData(st.composed, 0, 0);
       const img = scaled(src, w, h).toDataURL('image/jpeg', 0.92);
       const mask = ringMask(w, h, q).toDataURL('image/png');
-      const r = await fetch('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: img, mask, door: st.doorId, code }) });
+      const r = await fetch('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: img, mask, door: st.doorId, code, ref: REF, visitor: VISITOR, room: st.room }) });
       const j = await r.json().catch(() => ({}));
       if (r.status === 401) { localStorage.removeItem('dv-code'); throw new Error('Грешен код.'); }
       if (!r.ok) throw new Error(j.error === 'daily_limit' ? 'Дневният лимит е изчерпан.' : j.error === 'too_many' ? 'Твърде много опити, опитайте след малко.' : 'AI не отговори. Опитайте пак.');

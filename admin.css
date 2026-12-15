@@ -1,0 +1,29 @@
+:root { --bg:#0b0d12; --panel:#141821; --line:#232938; --text:#e7e9ee; --muted:#8a93a6; --ok:#86efac; --warn:#fbbf24; --bad:#f87171; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 16px; }
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.top h1 { font-size: 18px; margin: 0; }
+.top .sp { flex: 1; }
+.top a { color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.card h2, .sec h3 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.big { font-size: 26px; font-weight: 700; }
+.dim { color: var(--muted); font-size: 12.5px; }
+.bar { height: 8px; background: #0f1218; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+.bar i { display: block; height: 100%; background: var(--ok); }
+.sec { margin-top: 18px; }
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+input, button { font: inherit; font-size: 13.5px; }
+input { background: #0f1218; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 9px; }
+button { background: #4f8cff; color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+button.ghost { background: none; border: 1px solid var(--line); color: var(--muted); padding: 3px 8px; font-size: 12px; }
+code { background: #0f1218; border: 1px solid var(--line); border-radius: 7px; padding: 4px 7px; word-break: break-all; }
+.k-ai_ok { color: var(--ok); } .k-ai_err { color: var(--bad); } .k-shop { color: var(--warn); }
+.login { max-width: 360px; margin: 18vh auto; display: grid; gap: 10px; }
+.err { color: var(--bad); }

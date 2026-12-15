@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Врати – мониторинг</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top"><h1>Врати – мониторинг</h1><span class="sp"></span><a href="/outreach">Покани →</a><a href="/" target="_blank">Визуализатор</a></div>
+  <div class="grid" id="cards"></div>
+  <div class="sec"><h3>По врати (този месец)</h3><table id="doors"></table></div>
+  <div class="sec"><h3>По дни (30 дни)</h3><table id="days"></table></div>
+  <div class="sec"><h3>Последни събития</h3><table id="events"></table></div>
+  <p class="err" id="err"></p>
+</div>
+<script src="/admin-common.js"></script>
+<script>
+DV.login(async () => {
+  const { api, esc, when, usd } = DV;
+  try {
+    const [s, e] = await Promise.all([api('stats'), api('events', { qs: '&limit=150' })]);
+    const pct = Math.min(100, (s.cost_month / s.budget_usd) * 100);
+    document.getElementById('cards').innerHTML = `
+      <div class="card"><h2>Днес</h2><div class="big">${s.ai_today}</div><div class="dim">AI кадъра · ${usd(s.cost_today)} · ${s.visitors_today} посетители</div></div>
+      <div class="card"><h2>Този месец</h2><div class="big">${s.ai_month}</div><div class="dim">AI кадъра · ${s.err_month} грешки · ${s.visitors_month} посетители · ${s.views_month} резултата · ${s.shop_month} към магазина</div></div>
+      <div class="card"><h2>Бюджет за месеца</h2><div class="big">${usd(s.cost_month)} <span class="dim">/ ${usd(s.budget_usd)}</span></div><div class="bar"><i style="width:${pct}%;background:${pct > 80 ? 'var(--warn)' : 'var(--ok)'}"></i></div><div class="dim">Твърдият лимит е в OpenAI → Project „Doors“.</div></div>
+      <div class="card"><h2>AI време</h2><div class="big">${s.ai_ms ? Math.round(s.ai_ms / 1000) + ' s' : '–'}</div><div class="dim">средно за 7 дни</div></div>`;
+    document.getElementById('doors').innerHTML = '<tr><th>Врата</th><th class="n">Резултати</th><th class="n">AI</th><th class="n">Към магазина</th></tr>' +
+      (s.doors.map((d) => `<tr><td>${esc(d.door)}</td><td class="n">${d.views}</td><td class="n">${d.ai}</td><td class="n">${d.shop}</td></tr>`).join('') || '<tr><td colspan="4" class="dim">Още няма</td></tr>');
+    document.getElementById('days').innerHTML = '<tr><th>Ден</th><th class="n">Посетители</th><th class="n">Резултати</th><th class="n">AI</th><th class="n">Разход</th></tr>' +
+      (s.days.map((d) => `<tr><td>${d.d}</td><td class="n">${d.visitors}</td><td class="n">${d.views}</td><td class="n">${d.ai}</td><td class="n">${usd(d.cost)}</td></tr>`).join('') || '<tr><td colspan="5" class="dim">Още няма</td></tr>');
+    document.getElementById('events').innerHTML = '<tr><th>Кога</th><th>Какво</th><th>Покана</th><th>Посетител</th><th>Врата</th><th>Стая</th><th class="n">Време</th><th>Бележка</th></tr>' +
+      (e.events.map((x) => `<tr><td>${when(x.at)}</td><td class="k-${x.kind}">${x.kind}</td><td>${esc(x.ref || '')}</td><td class="dim">${esc(x.visitor || '')}</td><td>${esc(x.door || '')}</td><td>${esc(x.room || '')}</td><td class="n">${x.ms ? (x.ms / 1000).toFixed(1) + ' s' : ''}</td><td class="dim">${esc(x.meta && x.meta.error ? x.meta.error : '')}</td></tr>`).join('') || '<tr><td colspan="8" class="dim">Още няма</td></tr>');
+  } catch (err) { if (err.message !== 'token') document.getElementById('err').textContent = err.message; }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Врати – покани</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Врати – покани към магазини</h1><span class="sp"></span><a href="/admin">← Мониторинг</a></div>
+  <div class="card">
+    <h2>Линк за магазин</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="name" placeholder="Магазин (напр. Floor Decor)" style="width:min(260px,100%)">
+      <input id="email" placeholder="Имейл (по желание)" style="width:min(240px,100%)">
+      <input id="note" placeholder="Бележка" style="width:min(240px,100%)">
+      <button id="add">Създай линк</button>
+    </div>
+    <p class="dim" id="made"></p>
+  </div>
+  <div class="sec"><h3>Докъде стигат</h3><table id="refs"></table></div>
+  <p class="err" id="err"></p>
+</div>
+<script src="/admin-common.js"></script>
+<script>
+DV.login(async () => {
+  const { api, esc, when } = DV;
+  const link = (ref) => `${location.origin}/?ref=${encodeURIComponent(ref)}`;
+  const mark = (n) => (n > 0 ? `<b style="color:var(--ok)">${n}</b>` : '<span class="dim">·</span>');
+  async function load() {
+    try {
+      const { refs } = await api('refs');
+      document.getElementById('refs').innerHTML = '<tr><th>Магазин</th><th>Линк</th><th class="n">Посетители</th><th class="n">Стая/снимка</th><th class="n">Своя снимка</th><th class="n">Резултат</th><th class="n">AI</th><th class="n">Изтеглил</th><th class="n">Към магазина</th><th>Последно</th><th></th></tr>' +
+        (refs.map((r) => `<tr><td>${esc(r.name)}<div class="dim">${esc(r.email || '')} ${esc(r.note || '')}</div></td>
+          <td><code>${esc(link(r.ref))}</code> <button class="ghost" data-copy="${esc(link(r.ref))}">Копирай</button></td>
+          <td class="n">${mark(r.visitors)}</td><td class="n">${mark(r.photos)}</td><td class="n">${mark(r.own_photos)}</td><td class="n">${mark(r.views)}</td>
+          <td class="n">${mark(r.ai)}</td><td class="n">${mark(r.downloads)}</td><td class="n">${mark(r.shop)}</td><td>${when(r.last_at)}</td>
+          <td><button class="ghost" data-del="${esc(r.ref)}">Изтрий</button></td></tr>`).join('') || '<tr><td colspan="11" class="dim">Още няма покани</td></tr>');
+    } catch (err) { if (err.message !== 'token') document.getElementById('err').textContent = err.message; }
+  }
+  document.getElementById('refs').onclick = async (e) => {
+    const c = e.target.closest('[data-copy]'), d = e.target.closest('[data-del]');
+    if (c) { await navigator.clipboard.writeText(c.dataset.copy); c.textContent = 'Копирано'; setTimeout(() => { c.textContent = 'Копирай'; }, 1500); }
+    if (d && confirm('Да изтрия ли поканата? Събитията остават.')) { await api('ref_del', { body: { ref: d.dataset.del } }); load(); }
+  };
+  document.getElementById('add').onclick = async () => {
+    const name = document.getElementById('name').value.trim(); if (!name) return;
+    try {
+      const { ref } = await api('ref_add', { body: { name, email: document.getElementById('email').value.trim(), note: document.getElementById('note').value.trim() } });
+      document.getElementById('made').innerHTML = `Готово: <code>${esc(link(ref))}</code>`;
+      ['name', 'email', 'note'].forEach((k) => { document.getElementById(k).value = ''; });
+      load();
+    } catch (err) { document.getElementById('err').textContent = err.message; }
+  };
+  load();
+});
+</script>
+</body>
+</html>

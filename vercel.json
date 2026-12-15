@@ -8,6 +8,12 @@
       "maxDuration": 300,
       "memory": 1024,
       "includeFiles": "{catalog.json,doors/**}"
+    },
+    "api/admin.js": {
+      "maxDuration": 30
+    },
+    "api/event.js": {
+      "maxDuration": 10
     }
   }
 }

@@ -8,6 +8,8 @@
 //   ACCESS_CODE         required – the demo is private; the code is given to the store
 //   DAILY_LIMIT         default 150 – renders per instance per day (a safety net, the real cap is the OpenAI limit)
 const fs = require('fs');
+const { log } = require('../lib/db');
+const COST = +process.env.COST_PER_RENDER_USD || 0.04; // what one AI pass costs us, for /admin
 const path = require('path');
 
 const MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.5-sunburst';
@@ -95,14 +97,19 @@ module.exports = async function handler(req, res) {
     r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: fd });
     j = await r.json();
   } catch (e) {
-    used--; return send(502, { error: 'upstream' });
+    used--;
+    await log({ ref: body.ref, visitor: body.visitor, door: body.door, room: body.room, kind: 'ai_err', meta: { error: 'fetch' } });
+    return send(502, { error: 'upstream' });
   }
+  const ev = { ref: body.ref, visitor: body.visitor, door: body.door, room: body.room, ms: Date.now() - t0 };
   if (!r.ok || !j.data || !j.data[0] || !j.data[0].b64_json) {
     used--;
+    await log({ ...ev, kind: 'ai_err', meta: { status: r.status, error: j && j.error && String(j.error.message || '').slice(0, 200) } });
     console.error('openai', r.status, j && j.error && j.error.message);
     return send(502, { error: 'upstream' });
   }
   console.log('render ok', { ms: Date.now() - t0, usage: j.usage || null });
+  await log({ ...ev, kind: 'ai_ok', cost_usd: COST, meta: j.usage ? { usage: j.usage } : null });
   return send(200, { image: 'data:image/jpeg;base64,' + j.data[0].b64_json });
 };
 
