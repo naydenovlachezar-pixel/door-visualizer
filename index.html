@@ -27,29 +27,50 @@
         <div id="compare-ui" hidden><div id="split"><span>преди</span><i></i><span>след</span></div></div>
         <svg id="overlay"></svg>
       </div>
-      <p class="hint edit-only">Плъзнете четирите точки до външните ъгли на касата или отвора. Долните две – на пода.</p>
+      <div class="toolbar" id="toolbar" hidden>
+        <p class="hint edit-only">Плъзнете жълтите точки до външните ъгли на касата. Долните две – на пода.</p>
+        <button class="btn ghost view-only" id="edit" type="button">‹ Нагласи ъглите</button>
+        <span class="grow"></span>
+        <button class="btn view-only" id="download" type="button">Изтегли снимката</button>
+        <button class="btn view-only" id="ai" type="button">Довърши с AI</button>
+        <button class="btn primary edit-only" id="done" type="button">Готово – виж резултата</button>
+      </div>
+      <p class="status" id="status"></p>
     </section>
 
     <aside class="panel">
-      <h2>Врата: <span id="picked"></span></h2>
-      <label class="field">Цвят<select id="finish"></select></label>
-      <div class="field">Размер (ширина на крилото, см)<div class="sizes" id="sizes"></div><small id="size-hint"></small></div>
-      <input id="q" class="search" type="search" placeholder="Търси модел или цвят (напр. Baldur, дъб)" autocomplete="off">
-      <small id="count" class="count"></small>
-      <div class="doors" id="doors"></div>
-      <button class="btn link" id="more" type="button" hidden>Още модели</button>
-      <div class="actions">
-        <button class="btn" id="flip" type="button">Панти: отдясно</button>
-        <button class="btn primary edit-only" id="done" type="button">Готово – виж резултата</button>
-        <button class="btn primary view-only" id="ai" type="button">Довърши с AI</button>
-        <button class="btn view-only" id="download" type="button">Изтегли</button>
-        <button class="btn view-only" id="edit" type="button">Нагласи ъглите</button>
-        <a class="btn view-only" id="shop" href="#" target="_blank" rel="noopener">Към вратата в магазина</a>
-        <label class="btn link">Друга снимка<input type="file" id="file2" accept="image/*" hidden></label>
-      </div>
-      <h2 class="rooms-title">Примерни стаи</h2>
-      <div class="rooms small" id="rooms2"></div>
-      <p class="status" id="status"></p>
+      <section class="block">
+        <h2>1. Стая</h2>
+        <div class="rooms small" id="rooms2"></div>
+        <label class="btn outline wide">Качи своя снимка<input type="file" id="file2" accept="image/*" hidden></label>
+      </section>
+
+      <section class="block">
+        <h2>2. Врата</h2>
+        <div class="product">
+          <img id="p-img" alt="">
+          <div>
+            <b id="picked"></b>
+            <span id="p-finish"></span>
+            <strong id="p-price"></strong>
+            <a id="shop" href="#" target="_blank" rel="noopener">Виж в магазина ›</a>
+          </div>
+        </div>
+        <label class="field">Цвят<select id="finish"></select></label>
+        <div class="field">Ширина на крилото, см<div class="seg" id="sizes"></div><small id="size-hint"></small></div>
+        <div class="field">Панти<div class="seg" id="hinges">
+          <button type="button" data-flip="1">Отляво</button><button type="button" data-flip="0" class="on">Отдясно</button>
+        </div></div>
+      </section>
+
+      <section class="block">
+        <h2>3. Друг модел</h2>
+        <input id="q" class="search" type="search" placeholder="Търси модел или цвят (напр. Baldur, дъб)" autocomplete="off">
+        <small id="count" class="count"></small>
+        <div class="doors" id="doors"></div>
+        <button class="btn link" id="more" type="button" hidden>Още модели</button>
+      </section>
+
       <p class="note">Кадърът е ориентировъчен, не е замерване. Снимката ви остава в браузъра. Изпраща се само ако натиснете „Довърши с AI“.</p>
     </aside>
   </main>

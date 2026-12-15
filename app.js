@@ -64,7 +64,7 @@
     pickDoor('fd-' + first.v.id);
   });
 
-  const imgUrl = (v, width) => `${st.shop}/cdn/shop/files/${encodeURIComponent(v.img)}?crop=region&crop_left=${v.crop[0]}&crop_top=${v.crop[1]}&crop_width=${v.crop[2]}&crop_height=${v.crop[3]}&width=${width}`;
+  const imgUrl = (v, width) => `${st.shop}/cdn/shop/files/${encodeURIComponent(v.img)}?crop=region&crop_left=${v.crop[0]}&crop_top=${v.crop[1]}&crop_width=${v.crop[2]}&crop_height=${v.crop[3] - 3}&width=${width}`;
   const norm = (t) => t.toLowerCase().replace(/ерkado|erkado|врата|интериорн\S*|фурнирован\S*|лакирана|[-–]/g, ' ').replace(/\s+/g, ' ').trim();
   const shortName = (m) => m.name.replace(/^(Фурнирован\S* интериорн\S* врат\S*|Лакирана врата ERKADO|Врата ERKADO|Лакирана врата)\s*[-–]?\s*/i, '');
   const priceFrom = (m) => Math.min(...m.v.map((v) => v.price));
@@ -151,6 +151,9 @@
     d.m.v.forEach((v) => { const o = document.createElement('option'); o.value = 'fd-' + v.id; o.textContent = `${v.finish} · €${v.price.toFixed(2)}`; sel.appendChild(o); });
     sel.value = id;
     $('picked').textContent = shortName(d.m);
+    $('p-finish').textContent = d.v.finish;
+    $('p-price').textContent = `€${d.v.price.toFixed(2)}`;
+    $('p-img').src = imgUrl(d.v, 120);
     $('shop').href = `${st.shop}/products/${d.m.h}?variant=${d.v.id}`;
     status('Зареждам вратата…');
     try { await loadDoor(id); } catch { status('Снимката на вратата не се зареди.', true); return; }
@@ -204,7 +207,11 @@
   }
   setSize(80);
 
-  $('flip').onclick = () => { st.flip = !st.flip; $('flip').textContent = st.flip ? 'Панти: отляво' : 'Панти: отдясно'; recompose(); };
+  document.querySelectorAll('#hinges button').forEach((b) => b.onclick = () => {
+    st.flip = b.dataset.flip === '1';
+    document.querySelectorAll('#hinges button').forEach((x) => x.classList.toggle('on', x === b));
+    track('flip'); recompose();
+  });
 
   // ---------- photo ----------
   [$('file'), $('file2')].forEach((inp) => inp.addEventListener('change', (e) => {
@@ -229,7 +236,7 @@
       if (!quad) { try { found = DoorDetect.detect(st.original); } catch { found = null; } }
       const q = quad || found;
       st.quad = q ? q.map(([x, y]) => [x * w, y * h]) : defaultQuad(w, h);
-      $('empty').hidden = true; $('wrap').hidden = false;
+      $('empty').hidden = true; $('wrap').hidden = false; $('toolbar').hidden = false;
       setMode('edit');
       if (q) { st.sizeAuto = true; autoSize(); }
       recompose();

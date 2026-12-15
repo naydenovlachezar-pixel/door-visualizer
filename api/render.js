@@ -57,7 +57,7 @@ async function doorImage(id) {
     const v = m.v.find((x) => x.id === vid);
     if (!v) continue;
     const c = v.crop;
-    const url = `${INV.shop}/cdn/shop/files/${encodeURIComponent(v.img)}?crop=region&crop_left=${c[0]}&crop_top=${c[1]}&crop_width=${c[2]}&crop_height=${c[3]}&width=600`;
+    const url = `${INV.shop}/cdn/shop/files/${encodeURIComponent(v.img)}?crop=region&crop_left=${c[0]}&crop_top=${c[1]}&crop_width=${c[2]}&crop_height=${c[3] - 3}&width=600`;
     const r = await fetch(url);
     if (!r.ok) throw new Error('door photo ' + r.status);
     return { buf: Buffer.from(await r.arrayBuffer()), name: 'door.jpg' };
