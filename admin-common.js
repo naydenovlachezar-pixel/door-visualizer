@@ -24,3 +24,18 @@ window.DV = (() => {
   const usd = (v) => '$' + (+v || 0).toFixed(2);
   return { api, login, esc, when, usd };
 })();
+
+// On a phone the tables turn into cards: every cell gets its column's name as a label (see admin.css).
+(() => {
+  const label = (t) => {
+    const head = t.querySelector('tr');
+    if (!head || !head.querySelector('th')) return;
+    const names = [...head.children].map((th) => th.textContent.trim());
+    t.querySelectorAll('tr').forEach((tr, i) => {
+      if (i === 0) return;
+      [...tr.children].forEach((td, j) => { if (names[j] && !td.hasAttribute('data-l')) td.setAttribute('data-l', names[j]); });
+    });
+  };
+  const run = () => document.querySelectorAll('table').forEach(label);
+  new MutationObserver(run).observe(document.documentElement, { childList: true, subtree: true });
+})();
