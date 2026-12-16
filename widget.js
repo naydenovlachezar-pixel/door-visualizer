@@ -11,7 +11,8 @@
   if (window.__tiletryDoors) return; window.__tiletryDoors = true;
   var me = document.currentScript || document.querySelector('script[src*="widget.js"][data-store]');
   var BASE = me ? new URL(me.src).origin : 'https://doors.tiletry.com';
-  var STORE = (me && me.getAttribute('data-store')) || '';
+  // ?ref= on the page wins (test links), else the store's own name
+  var STORE = new URLSearchParams(location.search).get('ref') || (me && me.getAttribute('data-store')) || '';
   var LABEL = (me && me.getAttribute('data-label')) || 'Пробвай в стаята си';
 
   function handle() {
