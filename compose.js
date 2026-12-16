@@ -234,7 +234,14 @@
     const right = W - scan(W, (k) => col(W - 1 - k, W - 1));
     const row = (y, ref) => { let c = 0; for (let x = left; x < right; x++) if (differs(px(x, y), px(x, ref))) c++; return c / Math.max(1, right - left); };
     const top = scan(H, (k) => row(k, 0));
-    const bottom = H - scan(H, (k) => row(H - 1 - k, H - 1));
+    let bottom = H - scan(H, (k) => row(H - 1 - k, H - 1));
+    // the renders put a soft light shadow under the door: a band that brightens towards the floor.
+    // Cut at the sharpest brightening step just above the found bottom.
+    const lum = (y) => { let s = 0; for (let x = left; x < right; x++) { const i = px(x, y); s += data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11; } return s / Math.max(1, right - left); };
+    const zone = Math.max(3, Math.round(margin * 1.5));
+    let best = 0, cut = bottom;
+    for (let y = Math.max(1, bottom - zone); y < bottom; y++) { const d = lum(y) - lum(y - 1); if (d > best) { best = d; cut = y; } }
+    if (best > 18 && lum(bottom - 1) - lum(cut - 1) > 30) bottom = cut;
     return right - left > W * 0.5 && bottom - top > H * 0.6 ? [left, top, right, bottom] : [margin, margin, W - margin, H - margin];
   }
 
