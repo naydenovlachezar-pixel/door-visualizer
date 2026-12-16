@@ -407,15 +407,18 @@
     const [qx, qy] = st.quad[drag];
     L.hidden = false;
     L.style.width = L.style.height = size + 'px';
-    let left, top;
-    if (e.pointerType === 'mouse') {
-      left = e.clientX + 36; top = e.clientY - size - 24;
-      if (left + size > innerWidth - 8) left = e.clientX - size - 36;
-      if (top < 8) top = e.clientY + 36;
-    } else {
-      left = e.clientX - size / 2; top = e.clientY - size - 50;
-      if (top < 8) top = e.clientY + 50;
-    }
+    // anchored to the corner being moved, diagonally outwards (away from the door), so it never covers the
+    // door, the finger or the cursor: top-left corner → up and left of it, bottom-right → down and right…
+    const r = view.getBoundingClientRect();
+    const cx = r.left + qx / k, cy = r.top + qy / k;
+    const sx = drag === 0 || drag === 3 ? -1 : 1;
+    const sy = e.pointerType === 'mouse' && drag >= 2 ? 1 : -1; // a finger comes from below: always above it
+    const gap = 28;
+    let left = sx < 0 ? cx - gap - size : cx + gap;
+    let top = sy < 0 ? cy - gap - size : cy + gap;
+    // no room on that side of the screen: the other side
+    if (left < 8 || left + size > innerWidth - 8) left = sx < 0 ? cx + gap : cx - gap - size;
+    if (top < 8 || top + size > innerHeight - 8) top = sy < 0 ? cy + gap : cy - gap - size;
     L.style.left = Math.max(8, Math.min(innerWidth - size - 8, left)) + 'px';
     L.style.top = Math.max(8, Math.min(innerHeight - size - 8, top)) + 'px';
     const c = L.getContext('2d'), dpr = window.devicePixelRatio || 1;
