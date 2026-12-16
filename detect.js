@@ -41,58 +41,88 @@
     const gx = new Float32Array(w * h), gy = new Float32Array(w * h);
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
       const i = y * w + x;
-      gx[i] = Math.abs(L[i + 1] - L[i - 1] + 0.5 * (L[i + 1 - w] - L[i - 1 - w] + L[i + 1 + w] - L[i - 1 + w]));
-      gy[i] = Math.abs(L[i + w] - L[i - w] + 0.5 * (L[i + w - 1] - L[i - w - 1] + L[i + w + 1] - L[i - w + 1]));
+      gx[i] = L[i + 1] - L[i - 1] + 0.5 * (L[i + 1 - w] - L[i - 1 - w] + L[i + 1 + w] - L[i - 1 + w]);
+      gy[i] = L[i + w] - L[i - w] + 0.5 * (L[i + w - 1] - L[i - w - 1] + L[i + w + 1] - L[i - w + 1]);
     }
-    const t = Math.min(40, Math.max(10, percentile(gx.filter((v, i) => i % 7 === 0), 0.85)));
+    const mag = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) mag[i] = Math.hypot(gx[i], gy[i]);
+    const t = Math.min(40, Math.max(10, percentile(mag.filter((v, i) => i % 7 === 0), 0.85)));
+    const vEdge = (x, y) => { if (x < 1 || x >= w - 1 || y < 1 || y >= h - 1) return false; const i = y * w + x; return mag[i] > t && Math.abs(gx[i]) > 1.2 * Math.abs(gy[i]); };
+    const hEdge = (x, y) => { if (x < 1 || x >= w - 1 || y < 1 || y >= h - 1) return false; const i = y * w + x; return mag[i] > t && Math.abs(gy[i]) > 0.8 * Math.abs(gx[i]); };
 
-    // vertical edge candidates
-    let cols = [];
-    for (let x = Math.round(w * 0.04); x < w * 0.96; x++) {
-      const on = (y) => gx[y * w + x] > t || gx[y * w + x - 1] > t || gx[y * w + x + 1] > t;
-      const [len, y0, y1] = longestRun(on, h, Math.max(2, Math.round(h * 0.012)));
-      if (len >= h * 0.25) cols.push({ x, len, y0, y1 });
-    }
-    // keep the strongest within ±2 px
-    cols = cols.filter((c) => !cols.some((d) => d !== c && Math.abs(d.x - c.x) <= 2 && (d.len > c.len || (d.len === c.len && d.x < c.x))));
-
-    const lintel = (a, b, y) => {
-      let best = 0;
-      for (let yy = Math.max(1, y - 3); yy <= Math.min(h - 2, y + 3); yy++) {
-        let n = 0; for (let x = a; x <= b; x++) if (gy[yy * w + x] > t) n++;
-        best = Math.max(best, n / (b - a + 1));
+    // near-vertical lines, up to ±12°: x = xm + (y - h/2)·tan(a). Hough votes, then the longest run along each.
+    const ANG = []; for (let d = -12; d <= 12; d += 1) ANG.push(Math.tan(d * Math.PI / 180));
+    const off = Math.round(w * 0.5), nb = w * 2;
+    const acc = new Uint16Array(ANG.length * nb);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      if (!vEdge(x, y)) continue;
+      for (let a = 0; a < ANG.length; a++) {
+        const xm = Math.round(x - (y - h / 2) * ANG[a]) + off;
+        if (xm >= 0 && xm < nb) acc[a * nb + xm]++;
       }
-      return best;
+    }
+    let lines = [];
+    for (let a = 0; a < ANG.length; a++) for (let b = 0; b < nb; b++) {
+      const v = acc[a * nb + b];
+      if (v < h * 0.22) continue;
+      let peak = true;
+      for (let da = -2; da <= 2 && peak; da++) for (let db = -3; db <= 3; db++) {
+        const aa = a + da, bb = b + db;
+        if ((da || db) && aa >= 0 && aa < ANG.length && bb >= 0 && bb < nb && acc[aa * nb + bb] > v) { peak = false; break; }
+      }
+      if (!peak) continue;
+      const tn = ANG[a], xm = b - off;
+      const xAt = (y) => xm + (y - h / 2) * tn;
+      const on = (y) => { const x = Math.round(xAt(y)); return vEdge(x, y) || vEdge(x - 1, y) || vEdge(x + 1, y); };
+      const [len, y0, y1] = longestRun(on, h, Math.max(2, Math.round(h * 0.015)));
+      if (len >= h * 0.25) lines.push({ tn, xm, xAt, len, y0, y1 });
+    }
+    // one line per edge: drop weaker lines that run within 3 px of a stronger one
+    lines.sort((p, q) => q.len - p.len);
+    const kept = [];
+    for (const l of lines) if (!kept.some((k) => Math.abs(k.xAt(h / 2) - l.xAt(h / 2)) <= 3 && Math.abs(k.xAt(0) - l.xAt(0)) <= 4)) kept.push(l);
+    lines = kept.slice(0, 40).sort((p, q) => p.xAt(h / 2) - q.xAt(h / 2));
+
+    // share of edge pixels along a segment (for the lintel)
+    const support = (p, q) => {
+      const n = Math.max(2, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1])));
+      let c = 0;
+      for (let k = 0; k <= n; k++) {
+        const x = Math.round(p[0] + (q[0] - p[0]) * k / n), y = Math.round(p[1] + (q[1] - p[1]) * k / n);
+        if (hEdge(x, y) || hEdge(x, y - 1) || hEdge(x, y + 1) || hEdge(x, y - 2) || hEdge(x, y + 2)) c++;
+      }
+      return c / (n + 1);
     };
 
     const cands = [];
-    for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
-      const a = cols[i], b = cols[j];
-      const top = Math.min(a.y0, b.y0), bot = Math.max(a.y1, b.y1);
-      const ov = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
-      if (ov < 0.75 * Math.min(a.len, b.len)) continue;
-      if (Math.abs(a.y0 - b.y0) > h * 0.06 || Math.abs(a.y1 - b.y1) > h * 0.1) continue;
-      const hh = bot - top, ww = b.x - a.x, r = ww / hh;
-      if (hh < h * 0.3 || r < 0.28 || r > 0.62) continue;
-      const lt = lintel(a.x, b.x, top);
-      if (lt < 0.5) continue;
-      const centre = 1 - Math.abs((a.x + b.x) / 2 - w / 2) / w;
-      cands.push({ a, b, top, bot, score: (Math.min(a.len, b.len) / h) * (0.6 + 0.4 * lt) * centre });
+    for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+      const A = lines[i], B = lines[j];
+      const ov = Math.min(A.y1, B.y1) - Math.max(A.y0, B.y0);
+      if (ov < 0.7 * Math.min(A.len, B.len)) continue;
+      if (Math.abs(A.y0 - B.y0) > h * 0.12 || Math.abs(A.y1 - B.y1) > h * 0.14) continue;
+      const tl = [A.xAt(A.y0), A.y0], tr = [B.xAt(B.y0), B.y0], br = [B.xAt(B.y1), B.y1], bl = [A.xAt(A.y1), A.y1];
+      const hh = ((bl[1] - tl[1]) + (br[1] - tr[1])) / 2, ww = ((tr[0] - tl[0]) + (br[0] - bl[0])) / 2;
+      if (hh < h * 0.3 || ww < 4) continue;
+      const r = ww / hh;
+      if (r < 0.22 || r > 0.7) continue;
+      const lt = support(tl, tr);
+      if (lt < 0.45) continue;
+      const centre = 1 - Math.abs((tl[0] + tr[0] + bl[0] + br[0]) / 4 - w / 2) / w;
+      cands.push({ q: [tl, tr, br, bl], ww, top: Math.min(tl[1], tr[1]), score: (Math.min(A.len, B.len) / h) * (0.6 + 0.4 * lt) * centre });
     }
-    if (globalThis.DOOR_DEBUG) console.log("t", t.toFixed(1), "cols", cols.map((c) => c.x + ":" + c.len + "@" + c.y0 + "-" + c.y1).join(" "), "cands", cands.length);
+    if (globalThis.DOOR_DEBUG) console.log('t', t.toFixed(1), 'lines', lines.map((l) => Math.round(l.xAt(h / 2)) + '/' + Math.round(Math.atan(l.tn) * 180 / Math.PI) + '°:' + l.len).join(' '), 'cands', cands.length);
     if (!cands.length) return null;
     cands.sort((p, q) => q.score - p.score);
     let best = cands[0];
     // prefer the outer edge of the frame: an enclosing, slightly larger door-shaped frame
     for (let k = 0; k < 4; k++) {
-      const ww = best.b.x - best.a.x;
-      const outer = cands.filter((c) => c !== best && c.a.x <= best.a.x && c.b.x >= best.b.x && c.top <= best.top + 2 && c.top >= best.top - h * 0.04 &&
-        (c.b.x - c.a.x) <= ww * 1.2 && c.score >= best.score * 0.6);
+      const inside = (c) => c.q[0][0] <= best.q[0][0] + 1 && c.q[3][0] <= best.q[3][0] + 1 && c.q[1][0] >= best.q[1][0] - 1 && c.q[2][0] >= best.q[2][0] - 1;
+      const outer = cands.filter((c) => c !== best && inside(c) && c.top <= best.top + 2 && c.top >= best.top - h * 0.04 &&
+        c.ww <= best.ww * 1.2 && c.score >= best.score * 0.6);
       if (!outer.length) break;
-      best = outer.sort((p, q) => (q.b.x - q.a.x) - (p.b.x - p.a.x))[0];
+      best = outer.sort((p, q) => q.ww - p.ww)[0];
     }
-    const x0 = (best.a.x + 0.5) / w, x1 = (best.b.x + 0.5) / w, y0 = best.top / h, y1 = (best.bot + 1) / h;
-    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    return best.q.map(([x, y]) => [Math.max(0, Math.min(1, (x + 0.5) / w)), Math.max(0, Math.min(1, y / h))]).map((p, i) => (i >= 2 ? [p[0], Math.min(1, p[1] + 1 / h)] : p));
   }
 
   const api = { detect };

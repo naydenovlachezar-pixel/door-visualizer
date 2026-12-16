@@ -77,6 +77,14 @@
     pickDoor('fd-' + first.v.id);
   });
 
+  // the door's photo with DOOR_MARGIN px (of the 1200 px original) of wall and floor around it, for trimDoor
+  const DOOR_MARGIN = 20;
+  function doorSrc(v, width) {
+    const [cx, cy, cw, ch] = v.crop;
+    const x0 = Math.max(0, cx - DOOR_MARGIN), y0 = Math.max(0, cy - DOOR_MARGIN);
+    const w = Math.min(1200, cx + cw + DOOR_MARGIN) - x0, h = Math.min(1200, cy + ch + DOOR_MARGIN) - y0;
+    return { w, url: `${st.shop}/cdn/shop/files/${encodeURIComponent(v.img)}?crop=region&crop_left=${x0}&crop_top=${y0}&crop_width=${w}&crop_height=${h}&width=${width}` };
+  }
   const imgUrl = (v, width) => `${st.shop}/cdn/shop/files/${encodeURIComponent(v.img)}?crop=region&crop_left=${v.crop[0]}&crop_top=${v.crop[1]}&crop_width=${v.crop[2]}&crop_height=${v.crop[3] - 3}&width=${width}`;
   const norm = (t) => t.toLowerCase().replace(/ерkado|erkado|врата|интериорн\S*|фурнирован\S*|лакирана|[-–]/g, ' ').replace(/\s+/g, ' ').trim();
   const shortName = (m) => m.name.replace(/^(Фурнирован\S* интериорн\S* врат\S*|Лакирана врата ERKADO|Врата ERKADO|Лакирана врата)\s*[-–]?\s*/i, '');
@@ -139,7 +147,15 @@
       const im = new Image();
       im.crossOrigin = 'anonymous';
       im.onload = () => {
-        const c = resized(im, st.size);
+        // cut the door out of the photo with its margin (see doorSrc), then size it
+        const t = document.createElement('canvas'); t.width = im.naturalWidth; t.height = im.naturalHeight;
+        const tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(im, 0, 0);
+        const mpx = Math.round(DOOR_MARGIN * im.naturalWidth / (src.w || im.naturalWidth));
+        const [l, tp, r, b] = DoorCompose.trimDoor(tx.getImageData(0, 0, t.width, t.height), mpx);
+        const cut = document.createElement('canvas'); cut.width = r - l; cut.height = b - tp;
+        cut.getContext('2d').drawImage(t, l, tp, r - l, b - tp, 0, 0, r - l, b - tp);
+        cut.naturalWidth = cut.width; cut.naturalHeight = cut.height;
+        const c = resized(cut, st.size);
         const x = c.getContext('2d', { willReadFrequently: true });
         const plain = x.getImageData(0, 0, c.width, c.height);
         const m = document.createElement('canvas'); m.width = c.width; m.height = c.height;
@@ -149,7 +165,8 @@
         st.doorImg[key] = { plain, mirrored, mm: [st.size * 10 + FRAME_EXTRA, d.v.mm[1]] };
         ok(st.doorImg[key]);
       };
-      im.onerror = fail; im.src = imgUrl(d.v, 600);
+      const src = doorSrc(d.v, 640);
+      im.onerror = fail; im.src = src.url;
     });
   }
   const curImg = () => st.doorImg[st.doorId + '@' + st.size];
@@ -382,17 +399,25 @@
   const end = () => { if (drag == null) return; drag = null; $('loupe').hidden = true; drawOverlay(); autoSize(); recompose(); };
   overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
 
-  // magnifier: the original photo around the corner being moved, 3x, above the finger
+  // magnifier: the original photo around the corner being moved, 3x. Fixed to the window (never cut by the
+  // picture's box): above the finger on a phone, beside the cursor with a mouse, always inside the screen.
   function loupe(e) {
-    const L = $('loupe'), size = 120, zoom = 3;
-    const wrapR = $('wrap').getBoundingClientRect(), k = pxScale();
+    const L = $('loupe'), size = e.pointerType === 'mouse' ? 150 : 120, zoom = 3;
+    const k = pxScale();
     const [qx, qy] = st.quad[drag];
-    const sx = (qx / k), sy = (qy / k); // corner in css px inside the picture
     L.hidden = false;
-    // keep it above the finger, or below when there is no room
-    let top = e.clientY - wrapR.top - size - 40; if (top < -wrapR.top + 8) top = e.clientY - wrapR.top + 40;
-    const left = Math.max(0, Math.min(wrapR.width - size, e.clientX - wrapR.left - size / 2));
-    L.style.left = left + 'px'; L.style.top = top + 'px';
+    L.style.width = L.style.height = size + 'px';
+    let left, top;
+    if (e.pointerType === 'mouse') {
+      left = e.clientX + 36; top = e.clientY - size - 24;
+      if (left + size > innerWidth - 8) left = e.clientX - size - 36;
+      if (top < 8) top = e.clientY + 36;
+    } else {
+      left = e.clientX - size / 2; top = e.clientY - size - 50;
+      if (top < 8) top = e.clientY + 50;
+    }
+    L.style.left = Math.max(8, Math.min(innerWidth - size - 8, left)) + 'px';
+    L.style.top = Math.max(8, Math.min(innerHeight - size - 8, top)) + 'px';
     const c = L.getContext('2d'), dpr = window.devicePixelRatio || 1;
     if (L.width !== size * dpr) { L.width = L.height = size * dpr; }
     c.setTransform(dpr, 0, 0, dpr, 0, 0);

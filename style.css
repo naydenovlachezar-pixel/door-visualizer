@@ -25,7 +25,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; pa
 #overlay .dot { fill: #ffcc33; stroke: #1f1d1a; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; transition: fill .1s; }
 #overlay .h.on .dot { fill: #fff; }
 #overlay .h:hover .dot { fill: #ffd95c; }
-#loupe { position: absolute; width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,.35); pointer-events: none; z-index: 5; }
+#loupe { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 16px rgba(0,0,0,.35); pointer-events: none; z-index: 50; }
 #overlay.hide { display: none; }
 .hint { margin: 10px 2px 0; color: #6b665e; font-size: 14px; }
 .panel { min-width: 0; background: #fff; border-radius: 12px; padding: 14px; position: sticky; top: 12px; }

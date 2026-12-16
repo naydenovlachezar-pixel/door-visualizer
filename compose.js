@@ -218,7 +218,27 @@
     }
   }
 
-  const api = { compose, whitePoint, grainSigma, wallShading, localWhite };
+  // The product photo is fetched with a margin of wall/floor around the door; this finds the door in it:
+  // from each side inwards, the first line where more than half the pixels differ from the outermost line
+  // (pure background). Returns [x0, y0, x1, y1] (x1/y1 exclusive). Fixes a sliver of floor or wall left by
+  // the stored box, which differs a little from photo to photo.
+  function trimDoor(img, margin) {
+    const { data, width: W, height: H } = img;
+    const lim = Math.max(2, margin * 3);
+    const px = (x, y) => (y * W + x) * 4;
+    const differs = (i, j) => Math.max(Math.abs(data[i] - data[j]), Math.abs(data[i + 1] - data[j + 1]), Math.abs(data[i + 2] - data[j + 2])) > 14;
+    const scan = (n, frac) => { for (let k = 0; k < Math.min(lim, n); k++) if (frac(k) > 0.5) return k; return margin; };
+    const r0 = Math.floor(H * 0.1), r1 = Math.floor(H * 0.9);
+    const col = (x, ref) => { let c = 0; for (let y = r0; y < r1; y++) if (differs(px(x, y), px(ref, y))) c++; return c / (r1 - r0); };
+    const left = scan(W, (k) => col(k, 0));
+    const right = W - scan(W, (k) => col(W - 1 - k, W - 1));
+    const row = (y, ref) => { let c = 0; for (let x = left; x < right; x++) if (differs(px(x, y), px(x, ref))) c++; return c / Math.max(1, right - left); };
+    const top = scan(H, (k) => row(k, 0));
+    const bottom = H - scan(H, (k) => row(H - 1 - k, H - 1));
+    return right - left > W * 0.5 && bottom - top > H * 0.6 ? [left, top, right, bottom] : [margin, margin, W - margin, H - margin];
+  }
+
+  const api = { compose, trimDoor, whitePoint, grainSigma, wallShading, localWhite };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DoorCompose = api;
 })(typeof window !== 'undefined' ? window : globalThis);
