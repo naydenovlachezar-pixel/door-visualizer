@@ -15,6 +15,16 @@
   var STORE = new URLSearchParams(location.search).get('ref') || (me && me.getAttribute('data-store')) || '';
   var LABEL = (me && me.getAttribute('data-label')) || 'Пробвай в стаята си';
 
+  // anonymous, per browser on the store's site: how many product pages showed the button and how many clicked it
+  var VISITOR = '';
+  try { VISITOR = localStorage.getItem('tt-doors-visitor') || Math.random().toString(36).slice(2, 12); localStorage.setItem('tt-doors-visitor', VISITOR); } catch (e) { /* private mode */ }
+  function track(kind, door) {
+    try {
+      fetch(BASE + '/api/event', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ kind: kind, ref: STORE, visitor: VISITOR, door: door }) }).catch(function () {});
+    } catch (e) { /* stats never break the store's page */ }
+  }
+
   function handle() {
     if (me && me.getAttribute('data-door')) return me.getAttribute('data-door');
     var m = /\/products\/([^/?#]+)/.exec(location.pathname);
@@ -61,11 +71,13 @@
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'tt-doors-btn'; b.innerHTML = ICON + '<span></span>';
       b.querySelector('span').textContent = LABEL;
-      b.onclick = function () { open(h); };
+      b.onclick = function () { track('button', variant() ? 'fd-' + variant() : h); open(h); };
       var spot = document.querySelector('[data-tiletry-doors]');
       var form = document.querySelector('form[action*="/cart/add"]');
       if (spot) spot.appendChild(b);
       else if (form) form.parentNode.insertBefore(b, form.nextSibling);
+      else return;
+      track('widget', h);
     }).catch(function () {});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

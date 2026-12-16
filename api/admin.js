@@ -38,14 +38,27 @@ module.exports = async function handler(req, res) {
           count(distinct visitor) filter (where kind='open' and at >= date_trunc('month', now())) visitors_month,
           count(*) filter (where kind='view' and at >= date_trunc('month', now())) views_month,
           count(*) filter (where kind='shop' and at >= date_trunc('month', now())) shop_month,
+          count(*) filter (where kind='view' and at >= date_trunc('day', now())) views_today,
+          count(*) filter (where kind='shop' and at >= date_trunc('day', now())) shop_today,
+          count(*) filter (where kind='widget' and at >= date_trunc('day', now())) widget_today,
+          count(*) filter (where kind='button' and at >= date_trunc('day', now())) button_today,
+          count(*) filter (where kind='widget' and at >= date_trunc('month', now())) widget_month,
+          count(*) filter (where kind='button' and at >= date_trunc('month', now())) button_month,
+          count(*) filter (where kind='finish' and at >= date_trunc('month', now())) finish_month,
+          count(*) filter (where kind='model' and at >= date_trunc('month', now())) model_month,
           avg(ms) filter (where kind='ai_ok' and at >= now() - interval '7 days') ai_ms
         from dv_events`);
-      const doors = await q(`select door, count(*) filter (where kind='view') views, count(*) filter (where kind='ai_ok') ai, count(*) filter (where kind='shop') shop
-        from dv_events where at >= date_trunc('month', now()) and door is not null group by door order by views desc`);
+      // per door and kind; /admin turns door ids (fd-<variant> or a product handle) into model and colour names
+      const doors = await q(`select door, kind, count(*)::int n from dv_events
+        where at >= date_trunc('month', now()) and door is not null and kind in ('open','model','finish','view','shop','download','widget','button','ai_ok')
+        group by door, kind`);
+      const sizes = await q(`select (meta->>'cm')::int cm, count(*)::int n from dv_events
+        where kind='size' and at >= date_trunc('month', now()) and meta ? 'cm' group by 1 order by 1`);
       const days = await q(`select to_char(date_trunc('day', at),'YYYY-MM-DD') d, count(distinct visitor) filter (where kind='open') visitors,
-        count(*) filter (where kind='view') views, count(*) filter (where kind='ai_ok') ai, coalesce(sum(cost_usd),0) cost
+        count(*) filter (where kind='view') views, count(*) filter (where kind='ai_ok') ai, coalesce(sum(cost_usd),0) cost,
+        count(*) filter (where kind='widget') widget, count(*) filter (where kind='button') button, count(*) filter (where kind='shop') shop
         from dv_events where at >= now() - interval '30 days' group by 1 order by 1 desc`);
-      return send(res, 200, { budget_usd: BUDGET, ...periods.rows[0], doors: doors.rows, days: days.rows });
+      return send(res, 200, { budget_usd: BUDGET, ...periods.rows[0], doors: doors.rows, sizes: sizes.rows, days: days.rows });
     }
     if (fn === 'events') {
       const limit = Math.min(500, Math.max(1, +(new URL(req.url, 'http://x').searchParams.get('limit')) || 100));
@@ -61,6 +74,8 @@ module.exports = async function handler(req, res) {
           count(*) filter (where e.kind='ai_ok') ai,
           count(*) filter (where e.kind='download') downloads,
           count(*) filter (where e.kind='shop') shop,
+          count(*) filter (where e.kind='button') button,
+          count(*) filter (where e.kind='finish') finish,
           max(e.at) last_at
         from dv_refs r left join dv_events e on e.ref = r.ref
         group by r.ref order by coalesce(max(e.at), r.created_at) desc`);

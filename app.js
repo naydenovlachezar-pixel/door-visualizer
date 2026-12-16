@@ -104,7 +104,7 @@
       b.innerHTML = `<img alt="" loading="lazy" src="${imgUrl(m.v[0], 160)}"><b></b><span></span>`;
       b.querySelector('b').textContent = shortName(m);
       b.querySelector('span').textContent = `${m.v.length} цвята · от €${priceFrom(m).toFixed(0)}`;
-      b.onclick = () => pickDoor('fd-' + m.v[0].id);
+      b.onclick = () => { pickDoor('fd-' + m.v[0].id); track('model'); };
       box.appendChild(b);
     });
     $('more').hidden = list.length <= st.shown;
@@ -226,7 +226,7 @@
         b.innerHTML = `<img alt="" loading="lazy" src="${imgUrl(v, 80)}"><span></span><em></em>`;
         b.querySelector('span').textContent = g ? v.finish.slice(g.length).replace(/^\s*-?\s*/, '') : v.finish;
         b.querySelector('em').textContent = `€${v.price.toFixed(0)}`;
-        b.onclick = () => { openPicker(false); pickDoor('fd-' + v.id); };
+        b.onclick = () => { openPicker(false); pickDoor('fd-' + v.id); track('finish'); };
         list.appendChild(b);
       });
     });
@@ -245,7 +245,7 @@
   SIZES.forEach((cm) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'size'; b.dataset.cm = cm; b.textContent = cm;
-    b.onclick = () => { st.sizeAuto = false; fitQuadTo(cm); setSize(cm); };
+    b.onclick = () => { st.sizeAuto = false; fitQuadTo(cm); setSize(cm); track('size', { cm }); };
     $('sizes').appendChild(b);
   });
   async function setSize(cm) {

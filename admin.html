@@ -9,7 +9,8 @@
 <div class="wrap" id="app">
   <div class="top"><h1>Врати – мониторинг</h1><span class="sp"></span><a href="/outreach">Покани →</a><a href="/" target="_blank">Визуализатор</a></div>
   <div class="grid" id="cards"></div>
-  <div class="sec"><h3>По врати (този месец)</h3><table id="doors"></table></div>
+  <div class="sec"><h3>По модели (този месец)</h3><table id="models"></table></div>
+  <div class="sec"><h3>Цветове (този месец)</h3><table id="finishes"></table><p class="dim" id="sizes"></p></div>
   <div class="sec"><h3>По дни (30 дни)</h3><table id="days"></table></div>
   <div class="sec"><h3>Последни събития</h3><table id="events"></table></div>
   <p class="err" id="err"></p>
@@ -19,19 +20,39 @@
 DV.login(async () => {
   const { api, esc, when, usd } = DV;
   try {
-    const [s, e] = await Promise.all([api('stats'), api('events', { qs: '&limit=150' })]);
-    const pct = Math.min(100, (s.cost_month / s.budget_usd) * 100);
+    const [s, e, cat] = await Promise.all([api('stats'), api('events', { qs: '&limit=150' }), fetch('/doors.json').then((r) => r.json()).catch(() => ({ models: [] }))]);
+    // door ids: fd-<variant id> from the visualizer, a product handle from the button on the store's site
+    const byId = new Map(), byH = new Map();
+    cat.models.forEach((m) => { byH.set(m.h, m); m.v.forEach((v) => byId.set('fd-' + v.id, { m, v })); });
+    const modelOf = (id) => (byId.get(id) || {}).m || byH.get(id);
+    const nameOf = (id) => { const d = byId.get(id); if (d) return `${d.m.name} – ${d.v.finish}`; const m = byH.get(id); return m ? m.name : id; };
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '–');
+    const n = (v) => (+v ? `<b>${v}</b>` : '<span class="dim">·</span>');
     document.getElementById('cards').innerHTML = `
-      <div class="card"><h2>Днес</h2><div class="big">${s.ai_today}</div><div class="dim">AI кадъра · ${usd(s.cost_today)} · ${s.visitors_today} посетители</div></div>
-      <div class="card"><h2>Този месец</h2><div class="big">${s.ai_month}</div><div class="dim">AI кадъра · ${s.err_month} грешки · ${s.visitors_month} посетители · ${s.views_month} резултата · ${s.shop_month} към магазина</div></div>
-      <div class="card"><h2>Бюджет за месеца</h2><div class="big">${usd(s.cost_month)} <span class="dim">/ ${usd(s.budget_usd)}</span></div><div class="bar"><i style="width:${pct}%;background:${pct > 80 ? 'var(--warn)' : 'var(--ok)'}"></i></div><div class="dim">Твърдият лимит е в OpenAI → Project „Doors“.</div></div>
-      <div class="card"><h2>AI време</h2><div class="big">${s.ai_ms ? Math.round(s.ai_ms / 1000) + ' s' : '–'}</div><div class="dim">средно за 7 дни</div></div>`;
-    document.getElementById('doors').innerHTML = '<tr><th>Врата</th><th class="n">Резултати</th><th class="n">AI</th><th class="n">Към магазина</th></tr>' +
-      (s.doors.map((d) => `<tr><td>${esc(d.door)}</td><td class="n">${d.views}</td><td class="n">${d.ai}</td><td class="n">${d.shop}</td></tr>`).join('') || '<tr><td colspan="4" class="dim">Още няма</td></tr>');
-    document.getElementById('days').innerHTML = '<tr><th>Ден</th><th class="n">Посетители</th><th class="n">Резултати</th><th class="n">AI</th><th class="n">Разход</th></tr>' +
-      (s.days.map((d) => `<tr><td>${d.d}</td><td class="n">${d.visitors}</td><td class="n">${d.views}</td><td class="n">${d.ai}</td><td class="n">${usd(d.cost)}</td></tr>`).join('') || '<tr><td colspan="5" class="dim">Още няма</td></tr>');
+      <div class="card"><h2>Днес</h2><div class="big">${s.visitors_today}</div><div class="dim">посетители · ${s.views_today} резултата · бутонът натиснат ${s.button_today} пъти · ${s.shop_today} към магазина</div></div>
+      <div class="card"><h2>Този месец</h2><div class="big">${s.visitors_month}</div><div class="dim">посетители · ${s.views_month} резултата · ${s.model_month} избора на модел · ${s.finish_month} смени на цвят · ${s.shop_month} към магазина</div></div>
+      <div class="card"><h2>Бутон в сайта (месец)</h2><div class="big">${s.button_month}</div><div class="dim">натискания от ${s.widget_month} показвания на страници с врата (${pct(s.button_month, s.widget_month)})</div></div>
+      <div class="card"><h2>AI (само за нас)</h2><div class="big">${s.ai_month}</div><div class="dim">кадъра този месец · ${usd(s.cost_month)} от ${usd(s.budget_usd)}</div></div>`;
+    // per model and per colour
+    const models = new Map(), finishes = new Map();
+    const add = (map, key, label, kind, c) => { if (!map.has(key)) map.set(key, { label }); const r = map.get(key); r[kind] = (r[kind] || 0) + c; };
+    s.doors.forEach((d) => {
+      const m = modelOf(d.door);
+      add(models, m ? m.h : d.door, m ? m.name : d.door, d.kind, d.n);
+      if (byId.has(d.door)) add(finishes, d.door, nameOf(d.door), d.kind, d.n);
+    });
+    const score = (r) => (r.button || 0) * 3 + (r.view || 0) * 2 + (r.model || 0) + (r.finish || 0) + (r.shop || 0) * 3;
+    const rows = (map) => [...map.values()].sort((a, b) => score(b) - score(a)).slice(0, 40);
+    document.getElementById('models').innerHTML = '<tr><th>Модел</th><th class="n">Бутон в сайта</th><th class="n">Показан</th><th class="n">Избран тук</th><th class="n">Смени на цвят</th><th class="n">Резултати</th><th class="n">Изтеглени</th><th class="n">Към магазина</th></tr>' +
+      (rows(models).map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${n(r.button)}</td><td class="n">${n(r.widget)}</td><td class="n">${n(r.model)}</td><td class="n">${n(r.finish)}</td><td class="n">${n(r.view)}</td><td class="n">${n(r.download)}</td><td class="n">${n(r.shop)}</td></tr>`).join('') || '<tr><td colspan="8" class="dim">Още няма</td></tr>');
+    document.getElementById('finishes').innerHTML = '<tr><th>Врата и цвят</th><th class="n">Избран</th><th class="n">Резултати</th><th class="n">Изтеглени</th><th class="n">Към магазина</th></tr>' +
+      (rows(finishes).map((r) => `<tr><td>${esc(r.label)}</td><td class="n">${n(r.finish)}</td><td class="n">${n(r.view)}</td><td class="n">${n(r.download)}</td><td class="n">${n(r.shop)}</td></tr>`).join('') || '<tr><td colspan="5" class="dim">Още няма</td></tr>');
+    document.getElementById('sizes').textContent = s.sizes.length ? 'Ръчно избран размер: ' + s.sizes.map((z) => `${z.cm} см – ${z.n}`).join(' · ') : '';
+    document.getElementById('days').innerHTML = '<tr><th>Ден</th><th class="n">Посетители</th><th class="n">Бутон показан</th><th class="n">Бутон натиснат</th><th class="n">Резултати</th><th class="n">Към магазина</th><th class="n">AI</th></tr>' +
+      (s.days.map((d) => `<tr><td>${d.d}</td><td class="n">${d.visitors}</td><td class="n">${d.widget}</td><td class="n">${d.button}</td><td class="n">${d.views}</td><td class="n">${d.shop}</td><td class="n">${d.ai}</td></tr>`).join('') || '<tr><td colspan="7" class="dim">Още няма</td></tr>');
+    const KIND = { open: 'отвори', model: 'избра модел', finish: 'смени цвят', size: 'размер', photo: 'своя снимка', sample: 'примерна стая', view: 'резултат', download: 'изтегли', shop: 'към магазина', flip: 'панти', widget: 'бутон показан', button: 'бутон натиснат', ai_ok: 'AI', ai_err: 'AI грешка', compose: 'compose' };
     document.getElementById('events').innerHTML = '<tr><th>Кога</th><th>Какво</th><th>Покана</th><th>Посетител</th><th>Врата</th><th>Стая</th><th class="n">Време</th><th>Бележка</th></tr>' +
-      (e.events.map((x) => `<tr><td>${when(x.at)}</td><td class="k-${x.kind}">${x.kind}</td><td>${esc(x.ref || '')}</td><td class="dim">${esc(x.visitor || '')}</td><td>${esc(x.door || '')}</td><td>${esc(x.room || '')}</td><td class="n">${x.ms ? (x.ms / 1000).toFixed(1) + ' s' : ''}</td><td class="dim">${esc(x.meta && x.meta.error ? x.meta.error : '')}</td></tr>`).join('') || '<tr><td colspan="8" class="dim">Още няма</td></tr>');
+      (e.events.map((x) => `<tr><td>${when(x.at)}</td><td class="k-${x.kind}">${esc(KIND[x.kind] || x.kind)}</td><td>${esc(x.ref || '')}</td><td class="dim">${esc(x.visitor || '')}</td><td>${esc(x.door ? nameOf(x.door) : '')}</td><td>${esc(x.room || '')}</td><td class="n">${x.ms ? (x.ms / 1000).toFixed(1) + ' s' : ''}</td><td class="dim">${esc(x.meta && x.meta.error ? x.meta.error : x.meta && x.meta.cm ? x.meta.cm + ' см' : '')}</td></tr>`).join('') || '<tr><td colspan="8" class="dim">Още няма</td></tr>');
   } catch (err) { if (err.message !== 'token') document.getElementById('err').textContent = err.message; }
 });
 </script>

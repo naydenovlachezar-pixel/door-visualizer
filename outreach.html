@@ -30,12 +30,12 @@ DV.login(async () => {
   async function load() {
     try {
       const { refs } = await api('refs');
-      document.getElementById('refs').innerHTML = '<tr><th>Магазин</th><th>Линк</th><th class="n">Посетители</th><th class="n">Стая/снимка</th><th class="n">Своя снимка</th><th class="n">Резултат</th><th class="n">AI</th><th class="n">Изтеглил</th><th class="n">Към магазина</th><th>Последно</th><th></th></tr>' +
+      document.getElementById('refs').innerHTML = '<tr><th>Магазин</th><th>Линк</th><th class="n">Посетители</th><th class="n">Стая/снимка</th><th class="n">Своя снимка</th><th class="n">Резултат</th><th class="n">AI</th><th class="n">Изтеглил</th><th class="n">Към магазина</th><th class="n">Смени на цвят</th><th class="n">Бутон в сайта</th><th>Последно</th><th></th></tr>' +
         (refs.map((r) => `<tr><td>${esc(r.name)}<div class="dim">${esc(r.email || '')} ${esc(r.note || '')}</div></td>
           <td><code>${esc(link(r.ref))}</code> <button class="ghost" data-copy="${esc(link(r.ref))}">Копирай</button></td>
           <td class="n">${mark(r.visitors)}</td><td class="n">${mark(r.photos)}</td><td class="n">${mark(r.own_photos)}</td><td class="n">${mark(r.views)}</td>
-          <td class="n">${mark(r.ai)}</td><td class="n">${mark(r.downloads)}</td><td class="n">${mark(r.shop)}</td><td>${when(r.last_at)}</td>
-          <td><button class="ghost" data-del="${esc(r.ref)}">Изтрий</button></td></tr>`).join('') || '<tr><td colspan="11" class="dim">Още няма покани</td></tr>');
+          <td class="n">${mark(r.ai)}</td><td class="n">${mark(r.downloads)}</td><td class="n">${mark(r.shop)}</td><td class="n">${mark(r.finish)}</td><td class="n">${mark(r.button)}</td><td>${when(r.last_at)}</td>
+          <td><button class="ghost" data-del="${esc(r.ref)}">Изтрий</button></td></tr>`).join('') || '<tr><td colspan="13" class="dim">Още няма покани</td></tr>');
     } catch (err) { if (err.message !== 'token') document.getElementById('err').textContent = err.message; }
   }
   document.getElementById('refs').onclick = async (e) => {
