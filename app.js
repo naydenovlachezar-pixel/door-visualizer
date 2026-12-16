@@ -160,6 +160,7 @@
     markDoor();
     // colours of this model
     renderFinishes(d);
+    livePrices(d.m);
     $('picked').textContent = shortName(d.m);
     $('p-finish').textContent = d.v.finish;
     $('p-price').textContent = `€${d.v.price.toFixed(2)}`;
@@ -172,6 +173,20 @@
     recompose();
     if (st.mode === 'view') status(hintView());
   }
+  // prices straight from the store when a model is picked (doors.json may be days old)
+  const priced = new Set();
+  function livePrices(m) {
+    if (priced.has(m.h)) return;
+    priced.add(m.h);
+    fetch(`${st.shop}/products/${encodeURIComponent(m.h)}.js`).then((r) => (r.ok ? r.json() : null)).then((p) => {
+      if (!p || !p.variants) return;
+      const by = new Map(p.variants.map((v) => [v.id, v.price / 100]));
+      m.v.forEach((v) => { if (by.has(v.id)) v.price = by.get(v.id); });
+      const cur = door();
+      if (cur && cur.m === m) { $('p-price').textContent = `€${cur.v.price.toFixed(2)}`; renderFinishes(cur); }
+    }).catch(() => priced.delete(m.h));
+  }
+
   // colour picker: a list with a small picture of each colour, grouped by surface (GREKO, PREMIUM, CPL…)
   function renderFinishes(d) {
     $('fb-img').src = imgUrl(d.v, 80);
