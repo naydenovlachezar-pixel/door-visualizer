@@ -44,6 +44,10 @@
   // ?embed=1: inside the store's own page (widget.js), no header, a close button for the window
   const EMBED = params.get('embed') === '1';
   document.body.classList.toggle('embed', EMBED);
+  // ?demo=1: the demo for invited stores (/vrati): no Floor Decor logo, prices or link to their shop
+  const DEMO = params.get('demo') === '1';
+  document.body.classList.toggle('demo', DEMO);
+  const eur = (x, d = 2) => (DEMO ? '' : `€${x.toFixed(d)}`);
   if (EMBED) { $('close').hidden = false; $('close').onclick = () => parent.postMessage({ type: 'tiletry-doors-close' }, '*'); }
   // the AI finishing pass is ours only: ?ai=1 turns it on in this browser, ?ai=0 off
   if (params.has('ai')) localStorage.setItem('dv-ai', params.get('ai') === '1' ? '1' : '0');
@@ -52,7 +56,7 @@
 
   Promise.all([fetch('/catalog.json').then((r) => r.json()), fetch('/doors.json').then((r) => r.json())]).then(([cat, inv]) => {
     st.catalog = cat; st.shop = inv.shop;
-    if (cat.brand) {
+    if (cat.brand && !DEMO) {
       document.documentElement.style.setProperty('--accent', cat.brand.accent);
       $('brand-logo').src = '/' + cat.brand.logo; $('brand-logo').alt = cat.brand.name;
       $('brand').href = cat.brand.site; $('brand').hidden = false;
@@ -103,7 +107,7 @@
       b.className = 'door'; b.type = 'button'; b.dataset.h = m.h;
       b.innerHTML = `<img alt="" loading="lazy" src="${imgUrl(m.v[0], 160)}"><b></b><span></span>`;
       b.querySelector('b').textContent = shortName(m);
-      b.querySelector('span').textContent = `${m.v.length} цвята · от €${priceFrom(m).toFixed(0)}`;
+      b.querySelector('span').textContent = `${m.v.length} цвята` + (DEMO ? '' : ` · от €${priceFrom(m).toFixed(0)}`);
       b.onclick = () => { pickDoor('fd-' + m.v[0].id); track('model'); };
       box.appendChild(b);
     });
@@ -180,7 +184,7 @@
     livePrices(d.m);
     $('picked').textContent = shortName(d.m);
     $('p-finish').textContent = d.v.finish;
-    $('p-price').textContent = `€${d.v.price.toFixed(2)}`;
+    $('p-price').textContent = eur(d.v.price);
     $('p-img').src = imgUrl(d.v, 120);
     $('shop').href = `${st.shop}/products/${d.m.h}?variant=${d.v.id}`;
     status('Зареждам вратата…');
@@ -193,14 +197,14 @@
   // prices straight from the store when a model is picked (doors.json may be days old)
   const priced = new Set();
   function livePrices(m) {
-    if (priced.has(m.h)) return;
+    if (DEMO || priced.has(m.h)) return;
     priced.add(m.h);
     fetch(`${st.shop}/products/${encodeURIComponent(m.h)}.js`).then((r) => (r.ok ? r.json() : null)).then((p) => {
       if (!p || !p.variants) return;
       const by = new Map(p.variants.map((v) => [v.id, v.price / 100]));
       m.v.forEach((v) => { if (by.has(v.id)) v.price = by.get(v.id); });
       const cur = door();
-      if (cur && cur.m === m) { $('p-price').textContent = `€${cur.v.price.toFixed(2)}`; renderFinishes(cur); }
+      if (cur && cur.m === m) { $('p-price').textContent = eur(cur.v.price); renderFinishes(cur); }
     }).catch(() => priced.delete(m.h));
   }
 
@@ -208,7 +212,7 @@
   function renderFinishes(d) {
     $('fb-img').src = imgUrl(d.v, 80);
     $('fb-name').textContent = d.v.finish;
-    $('fb-price').textContent = `€${d.v.price.toFixed(2)} · ${d.m.v.length} цвята`;
+    $('fb-price').textContent = (DEMO ? '' : `${eur(d.v.price)} · `) + `${d.m.v.length} цвята`;
     const list = $('finish-list');
     list.innerHTML = '';
     const groups = new Map();
@@ -225,7 +229,7 @@
         b.type = 'button'; b.role = 'option'; b.className = 'picker-opt' + (v.id === d.v.id ? ' on' : '');
         b.innerHTML = `<img alt="" loading="lazy" src="${imgUrl(v, 80)}"><span></span><em></em>`;
         b.querySelector('span').textContent = g ? v.finish.slice(g.length).replace(/^\s*-?\s*/, '') : v.finish;
-        b.querySelector('em').textContent = `€${v.price.toFixed(0)}`;
+        b.querySelector('em').textContent = eur(v.price, 0);
         b.onclick = () => { openPicker(false); pickDoor('fd-' + v.id); track('finish'); };
         list.appendChild(b);
       });
