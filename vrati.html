@@ -96,7 +96,7 @@
     <a class="l" href="#kak">Как работи</a>
     <a class="l" href="#magazini">За магазини</a>
     <a class="l" href="#cena">Цена</a>
-    <a class="btn primary small demo-link" href="/?demo=1">Пробвайте</a>
+    <a class="btn primary small demo-link" href="/?demo=1&amp;ref=vrati">Пробвайте</a>
   </nav>
 
   <header class="hero">
@@ -109,7 +109,7 @@
         <li>Неограничени визуализации, без такса на кадър</li>
       </ul>
       <div class="cta">
-        <a class="btn primary demo-link" href="/?demo=1">Пробвайте демото</a>
+        <a class="btn primary demo-link" href="/?demo=1&amp;ref=vrati">Пробвайте демото</a>
         <a class="btn ghost" href="#magazini">Как работи за магазини</a>
       </div>
       <p class="fine">Снимката остава в телефона на клиента. Не се качва и не се пази при нас.</p>
@@ -226,7 +226,7 @@
   <section class="band">
     <h2>Пробвайте с ваша снимка</h2>
     <p>Снимайте някоя врата у вас или в шоурума и я сменете с модел от каталога. Отнема под минута.</p>
-    <a class="btn primary demo-link" href="/?demo=1">Пробвайте демото</a>
+    <a class="btn primary demo-link" href="/?demo=1&amp;ref=vrati">Пробвайте демото</a>
   </section>
 
   <footer>
@@ -241,16 +241,15 @@
   document.querySelectorAll('.ba input').forEach(function (r) {
     r.addEventListener('input', function () { r.parentElement.style.setProperty('--x', r.value + '%'); });
   });
-  // ?ref=<store> from the invitation: kept for the demo (same key as the visualizer) and passed on
+  // ?ref=<store> from the invitation is passed on to the demo
   (function () {
-    var p = new URLSearchParams(location.search), ref = p.get('ref');
-    try { if (ref) localStorage.setItem('dv-ref', ref.slice(0, 40)); ref = localStorage.getItem('dv-ref'); } catch (e) {}
-    if (ref) {
-      document.querySelectorAll('.demo-link').forEach(function (a) { a.href = '/?demo=1&ref=' + encodeURIComponent(ref); });
-      document.querySelectorAll('.contact-link').forEach(function (a) { a.href += encodeURIComponent(' (' + ref + ')'); });
-    }
+    // only the ref in this page's own link counts (not one kept from an earlier visit); without one, the neutral 'vrati'
+    var ref = (new URLSearchParams(location.search).get('ref') || '').slice(0, 40), invited = !!ref;
+    if (!ref) ref = 'vrati';
+    document.querySelectorAll('.demo-link').forEach(function (a) { a.href = '/?demo=1&ref=' + encodeURIComponent(ref); });
+    if (invited) document.querySelectorAll('.contact-link').forEach(function (a) { a.href += encodeURIComponent(' (' + ref + ')'); });
     var v; try { v = localStorage.getItem('dv-visitor'); if (!v) { v = Math.random().toString(36).slice(2, 12); localStorage.setItem('dv-visitor', v); } } catch (e) {}
-    try { navigator.sendBeacon('/api/event', new Blob([JSON.stringify({ kind: 'landing', ref: ref || null, visitor: v || null })], { type: 'application/json' })); } catch (e) {}
+    try { navigator.sendBeacon('/api/event', new Blob([JSON.stringify({ kind: 'landing', ref: ref, visitor: v || null })], { type: 'application/json' })); } catch (e) {}
   })();
 </script>
 </body>
