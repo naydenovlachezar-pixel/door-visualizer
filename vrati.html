@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TileTry за врати – клиентът вижда вратата в своя отвор, преди да купи</title>
+<meta name="description" content="Визуализатор за магазини за интериорни врати: клиентът снима отвора и вижда точната врата от вашия каталог в стаята си. Работи в браузъра, без инсталация, с неограничени визуализации.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --plaster: #F3F5F5; --ink: #17222B; --slate: #4A5863; --cobalt: #1F4FB3; --cobalt-d: #173E8E; --line: #E3E8EB; --band: #182634; --band-ink: #E7EDF1; --band-mute: #A8B6C2;
+    --shadow: 0 1px 2px rgba(23,34,43,.05), 0 18px 40px -22px rgba(23,34,43,.22); --pad: max(clamp(20px, 5vw, 56px), calc((100% - 1180px) / 2)); }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 17px/1.55 "Golos Text", system-ui, sans-serif; color: var(--ink); background: var(--plaster); }
+  a { color: var(--cobalt); }
+  .nav { display: flex; align-items: center; gap: 24px; padding: 18px var(--pad); }
+  .logo { font-weight: 700; font-size: 20px; color: var(--ink); text-decoration: none; letter-spacing: -.01em; }
+  .logo span { color: var(--cobalt); }
+  .nav .grow { flex: 1; }
+  .nav a.l { color: var(--slate); text-decoration: none; font-size: 15px; }
+  .nav a.l:hover { color: var(--ink); }
+  @media (max-width: 700px) { .nav a.l { display: none; } }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 22px; border-radius: 8px; font: 600 16px "Golos Text", system-ui, sans-serif; text-decoration: none; border: 0; cursor: pointer; }
+  .btn.primary { background: var(--cobalt); color: #fff; }
+  .btn.primary:hover { background: var(--cobalt-d); }
+  .btn.ghost { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn.ghost:hover { box-shadow: inset 0 0 0 1px var(--slate); }
+  .btn.small { padding: 9px 16px; font-size: 15px; }
+
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(28px, 5vw, 64px); align-items: center; padding: 28px var(--pad) 72px; }
+  @media (max-width: 900px) { .hero { grid-template-columns: 1fr; padding-bottom: 48px; } }
+  h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 18px; }
+  h1 em { font-style: normal; color: var(--cobalt); }
+  .lead { font-size: 19px; color: var(--slate); margin: 0 0 22px; max-width: 34em; }
+  .ticks { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 8px; }
+  .ticks li { padding-left: 30px; position: relative; }
+  .ticks li::before { content: ""; position: absolute; left: 0; top: 4px; width: 20px; height: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231F4FB3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") no-repeat center / contain; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .fine { font-size: 14px; color: var(--slate); margin-top: 14px; }
+
+  /* before / after */
+  .ba { position: relative; border-radius: 14px; overflow: hidden; box-shadow: 0 40px 70px -30px rgba(23,34,43,.45), 0 12px 28px -8px rgba(23,34,43,.18); user-select: none; touch-action: pan-y; background: #ddd; }
+  .ba img { display: block; width: 100%; height: auto; pointer-events: none; }
+  .ba .before { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0); }
+  .ba .bar { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+  .ba .knob { position: absolute; top: 50%; left: var(--x, 50%); width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.25); pointer-events: none; }
+  .ba .tag { position: absolute; top: 12px; padding: 4px 10px; border-radius: 6px; background: rgba(23,34,43,.72); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .06em; pointer-events: none; }
+  .ba .tag.l { left: 12px; } .ba .tag.r { right: 12px; }
+  .ba input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+
+  section { padding: 72px var(--pad); }
+  .kicker { font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--cobalt); margin: 0 0 10px; }
+  h2 { font-size: clamp(28px, 3.6vw, 38px); line-height: 1.15; letter-spacing: -.015em; margin: 0 0 16px; }
+  .intro { color: var(--slate); max-width: 40em; margin: 0 0 36px; }
+  .white { background: #fff; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } }
+  .card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: var(--shadow); }
+  .white .card { background: var(--plaster); box-shadow: none; }
+  .card h3 { margin: 0 0 8px; font-size: 19px; }
+  .card p { margin: 0; color: var(--slate); font-size: 16px; }
+  .num { width: 34px; height: 34px; border-radius: 50%; background: var(--cobalt); color: #fff; font-weight: 700; display: grid; place-items: center; margin-bottom: 14px; }
+
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  @media (max-width: 900px) { .gallery { grid-template-columns: 1fr; } }
+  .gallery figure { margin: 0; }
+  .gallery figcaption { margin-top: 12px; font-size: 15px; color: var(--slate); }
+  .gallery figcaption b { color: var(--ink); display: block; }
+
+  .feat { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px 40px; }
+  @media (max-width: 800px) { .feat { grid-template-columns: 1fr; } }
+  .feat div h3 { margin: 0 0 6px; font-size: 18px; }
+  .feat div p { margin: 0; color: var(--slate); font-size: 16px; }
+  pre { background: var(--band); color: var(--band-ink); border-radius: 10px; padding: 18px 20px; overflow-x: auto; font-size: 14px; margin: 32px 0 0; }
+
+  .price { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; align-items: start; }
+  @media (max-width: 900px) { .price { grid-template-columns: 1fr; } }
+  .plan { background: #fff; border-radius: 14px; padding: 30px; box-shadow: var(--shadow); border: 2px solid var(--cobalt); }
+  .plan .amt { font-size: 44px; font-weight: 700; letter-spacing: -.02em; margin: 4px 0 2px; }
+  .plan .amt small { font-size: 18px; font-weight: 500; color: var(--slate); }
+  .plan .alt { color: var(--slate); margin: 0 0 18px; font-size: 15px; }
+
+  .band { background: var(--band); color: var(--band-ink); text-align: center; }
+  .band h2 { color: #fff; }
+  .band p { color: var(--band-mute); max-width: 36em; margin: 0 auto 26px; }
+  footer { padding: 26px var(--pad); font-size: 14px; color: var(--slate); display: flex; gap: 18px; flex-wrap: wrap; }
+  footer a { color: var(--slate); }
+</style>
+</head>
+<body>
+  <nav class="nav">
+    <a class="logo" href="https://tiletry.com/">Tile<span>Try</span></a>
+    <span class="grow"></span>
+    <a class="l" href="#kak">Как работи</a>
+    <a class="l" href="#magazini">За магазини</a>
+    <a class="l" href="#cena">Цена</a>
+    <a class="btn primary small demo-link" href="/?demo=1">Пробвайте</a>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1>Вратата от каталога.<br><em>В отвора на клиента.</em></h1>
+      <p class="lead">Клиентът снима стаята си с телефона и вижда точната врата от вашия магазин в своя отвор, в избрания цвят и размер, преди да поръча.</p>
+      <ul class="ticks">
+        <li>Готов кадър веднага, направо в браузъра</li>
+        <li>Всички модели и цветове от вашия сайт</li>
+        <li>Неограничени визуализации, без такса на кадър</li>
+      </ul>
+      <div class="cta">
+        <a class="btn primary demo-link" href="/?demo=1">Пробвайте демото</a>
+        <a class="btn ghost" href="#magazini">Как работи за магазини</a>
+      </div>
+      <p class="fine">Снимката остава в телефона на клиента. Не се качва и не се пази при нас.</p>
+    </div>
+    <div class="ba" style="--x:50%">
+      <img src="/landing/antre-sled.jpg" alt="Антре с новата врата" width="1000" height="1000">
+      <img class="before" src="/landing/antre-predi.jpg" alt="Антре със старата врата" width="1000" height="1000">
+      <span class="bar"></span><span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17222B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></span>
+      <span class="tag l">ПРЕДИ</span><span class="tag r">СЛЕД</span>
+      <input type="range" min="0" max="100" value="50" aria-label="Преди и след">
+    </div>
+  </header>
+
+  <section class="white">
+    <p class="kicker">Проблемът</p>
+    <h2>Вратата е на снимка в каталога.<br>Отворът е у клиента вкъщи.</h2>
+    <p class="intro">Клиентът избира между десетки модели и цветове, а трябва да си представи всеки от тях до своя под, стени и останалите врати.</p>
+    <div class="cards">
+      <div class="card"><h3>Решението се отлага</h3><p>Мостри на цветове, снимки до майстора, ново идване в шоурума. Всяка стъпка е шанс клиентът да купи другаде.</p></div>
+      <div class="card"><h3>Цветът изглежда различно</h3><p>Дъб, орех или бяло изглеждат по един начин на мострата и по съвсем друг до неговия паркет и неговата светлина.</p></div>
+      <div class="card"><h3>Продавачът обяснява на ръка</h3><p>Кой модел, кой цвят, отляво или отдясно, 70 или 80 см. Всеки път отначало, по телефона или на щанда.</p></div>
+    </div>
+  </section>
+
+  <section id="kak">
+    <p class="kicker">Решението</p>
+    <h2>Три стъпки. Под минута.</h2>
+    <p class="intro">Без регистрация и без приложение. Работи на телефон и на компютър.</p>
+    <div class="cards">
+      <div class="card"><div class="num">1</div><h3>Снимка на отвора</h3><p>Клиентът снима старата врата или празния отвор отпред. Визуализаторът сам намира касата, а клиентът само я поправя с пръст.</p></div>
+      <div class="card"><div class="num">2</div><h3>Врата от каталога</h3><p>Модел, цвят, ширина 60–90 см и посока на пантите. Всеки избор се вижда веднага в стаята.</p></div>
+      <div class="card"><div class="num">3</div><h3>Преди и след</h3><p>Плъзгач преди/след, изтегляне на снимката и бутон обратно към продукта във вашия магазин.</p></div>
+    </div>
+  </section>
+
+  <section class="white">
+    <p class="kicker">Преди и след</p>
+    <h2>Една стая, нова врата</h2>
+    <p class="intro">Кадри от визуализатора, без ръчна обработка. Плъзнете чертата, за да сравните.</p>
+    <div class="gallery">
+      <figure>
+        <div class="ba" style="--x:50%">
+          <img src="/landing/hol-sled.jpg" alt="Хол с бяла врата" width="1000" height="1000">
+          <img class="before" src="/landing/hol-predi.jpg" alt="Хол със старата врата" width="1000" height="1000">
+          <span class="bar"></span><span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17222B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></span>
+          <span class="tag l">ПРЕДИ</span><span class="tag r">СЛЕД</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Преди и след">
+        </div>
+        <figcaption><b>Хол с картини</b>Лакирана врата, титаниево бяло</figcaption>
+      </figure>
+      <figure>
+        <div class="ba" style="--x:50%">
+          <img src="/landing/antre-sled.jpg" alt="Антре с врата в цвят дъб" width="1000" height="1000">
+          <img class="before" src="/landing/antre-predi.jpg" alt="Антре със старата врата" width="1000" height="1000">
+          <span class="bar"></span><span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17222B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></span>
+          <span class="tag l">ПРЕДИ</span><span class="tag r">СЛЕД</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Преди и след">
+        </div>
+        <figcaption><b>Антре</b>Врата със стъкло, дъб</figcaption>
+      </figure>
+      <figure>
+        <div class="ba" style="--x:50%">
+          <img src="/landing/lamperiya-sled.jpg" alt="Хол с ламели и остъклена врата" width="1000" height="1000">
+          <img class="before" src="/landing/lamperiya-predi.jpg" alt="Хол с ламели и старата врата" width="1000" height="1000">
+          <span class="bar"></span><span class="knob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17222B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></span>
+          <span class="tag l">ПРЕДИ</span><span class="tag r">СЛЕД</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Преди и след">
+        </div>
+        <figcaption><b>Стена с ламели</b>Остъклена врата с черна каса, дъб</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="magazini">
+    <p class="kicker">За магазини за врати</p>
+    <h2>Бутон „Пробвай в стаята си“<br>на всяка врата във вашия сайт</h2>
+    <p class="intro">Визуализаторът се добавя към продуктовите страници с един ред код. Клиентът решава във вашия магазин и купува от вас.</p>
+    <div class="feat">
+      <div><h3>Вашият каталог, вашите цени</h3><p>Зареждаме моделите, цветовете и снимките от сайта ви и ги обновяваме редовно. Цените са като в магазина.</p></div>
+      <div><h3>С избраната врата и цвят</h3><p>Бутонът отваря визуализатора върху страницата, с вратата и цвета, които клиентът гледа в момента. Не напуска сайта ви.</p></div>
+      <div><h3>Неограничено и без чакане</h3><p>Кадърът се прави в браузъра на клиента, затова няма такса на визуализация и няма месечна квота.</p></div>
+      <div><h3>Ширина и панти</h3><p>Крило 60, 70, 80 или 90 см (размерът се предлага сам по отвора) и панти отляво или отдясно.</p></div>
+      <div><h3>Табло с числата</h3><p>Колко клиенти са пробвали, кои модели и цветове, кои размери и колко са се върнали към продукта.</p></div>
+      <div><h3>С вашето лого и цвят</h3><p>Визуализаторът е в цветовете на магазина. Каталогът се взема от Shopify, WooCommerce, OpenCart или собствен сайт, като импорта го настройваме ние.</p></div>
+    </div>
+<pre>&lt;script src="https://doors.tiletry.com/widget.js"
+        data-store="вашият-магазин" async&gt;&lt;/script&gt;</pre>
+  </section>
+
+  <section id="cena" class="white">
+    <div class="price">
+      <div>
+        <p class="kicker">Цена</p>
+        <h2>Една месечна такса.<br>Без такса на кадър.</h2>
+        <p class="intro">Започвате с безплатен месец на вашия сайт. Каталогът, бутонът и таблото ги настройваме ние.</p>
+      </div>
+      <div class="plan">
+        <b>Визуализатор за врати</b>
+        <div class="amt">€149 <small>/ месец</small></div>
+        <p class="alt">или €1 490 годишно (2 месеца подарък). Цените са без ДДС.</p>
+        <ul class="ticks">
+          <li>Първият месец е безплатен</li>
+          <li>Неограничени визуализации</li>
+          <li>Целият каталог с всички цветове</li>
+          <li>Бутон на продуктовите страници</li>
+          <li>Табло със статистика</li>
+          <li>Без такса за внедряване</li>
+        </ul>
+        <a class="btn primary contact-link" style="width:100%" href="mailto:naydenovlachezar@gmail.com?subject=TileTry%20%E2%80%93%20%D0%B2%D0%B8%D0%B7%D1%83%D0%B0%D0%BB%D0%B8%D0%B7%D0%B0%D1%82%D0%BE%D1%80%20%D0%B7%D0%B0%20%D0%B2%D1%80%D0%B0%D1%82%D0%B8">Искам безплатен месец</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <h2>Пробвайте с ваша снимка</h2>
+    <p>Снимайте някоя врата у вас или в шоурума и я сменете с модел от каталога. Отнема под минута.</p>
+    <a class="btn primary demo-link" href="/?demo=1">Пробвайте демото</a>
+  </section>
+
+  <footer>
+    <span>© TileTry</span>
+    <a href="https://tiletry.com/">За магазини за плочки</a>
+    <a href="https://tiletry.com/parquet">За паркет и ламинат</a>
+    <a href="https://tiletry.com/privacy">Поверителност</a>
+  </footer>
+
+<script>
+  // before/after sliders
+  document.querySelectorAll('.ba input').forEach(function (r) {
+    r.addEventListener('input', function () { r.parentElement.style.setProperty('--x', r.value + '%'); });
+  });
+  // ?ref=<store> from the invitation: kept for the demo (same key as the visualizer) and passed on
+  (function () {
+    var p = new URLSearchParams(location.search), ref = p.get('ref');
+    try { if (ref) localStorage.setItem('dv-ref', ref.slice(0, 40)); ref = localStorage.getItem('dv-ref'); } catch (e) {}
+    if (ref) {
+      document.querySelectorAll('.demo-link').forEach(function (a) { a.href = '/?demo=1&ref=' + encodeURIComponent(ref); });
+      document.querySelectorAll('.contact-link').forEach(function (a) { a.href += encodeURIComponent(' (' + ref + ')'); });
+    }
+    var v; try { v = localStorage.getItem('dv-visitor'); if (!v) { v = Math.random().toString(36).slice(2, 12); localStorage.setItem('dv-visitor', v); } } catch (e) {}
+    try { navigator.sendBeacon('/api/event', new Blob([JSON.stringify({ kind: 'landing', ref: ref || null, visitor: v || null })], { type: 'application/json' })); } catch (e) {}
+  })();
+</script>
+</body>
+</html>

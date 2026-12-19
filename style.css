@@ -10,6 +10,7 @@ header > div { flex: 1; min-width: 0; }
 body.embed header { padding-top: 10px; }
 body.embed header .sub { display: none; }
 body.embed h1 { font-size: 18px; }
+body.demo #shop, body.demo #p-price { display: none; }
 :root { --accent: #1f1d1a; }
 h1 { margin: 0; font-size: 22px; }
 .sub { margin: 4px 0 0; color: #6b665e; }
