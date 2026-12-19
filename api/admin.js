@@ -4,8 +4,10 @@
 //  GET  fn=refs               – invite links with how far each store got
 //  POST fn=ref_add {name,email,note} → {ref}
 //  POST fn=ref_del {ref}
+//  GET  fn=store_links         – each store's dashboard link (/store?s=…&k=…)
 const isAdmin = require('../lib/auth');
 const { enabled, q, clean } = require('../lib/db');
+const { STORES, storeKey } = require('../lib/stores');
 
 const BUDGET = +process.env.MONTHLY_BUDGET_USD || 20;
 const send = (res, code, obj) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify(obj)); };
@@ -23,8 +25,12 @@ function slug(name) {
 
 module.exports = async function handler(req, res) {
   if (!isAdmin(req)) return send(res, 401, { error: 'token' });
-  if (!enabled()) return send(res, 503, { error: 'no_db' });
   const fn = String((req.query && req.query.fn) || new URL(req.url, 'http://x').searchParams.get('fn') || '');
+  if (fn === 'store_links') {
+    const host = 'https://' + (req.headers['x-forwarded-host'] || req.headers.host || 'doors.tiletry.com');
+    return send(res, 200, { stores: Object.entries(STORES).map(([id, s]) => ({ id, name: s.name, site: s.site, link: `${host}/store?s=${id}&k=${storeKey(id)}` })) });
+  }
+  if (!enabled()) return send(res, 503, { error: 'no_db' });
   try {
     if (fn === 'stats') {
       const periods = await q(`
