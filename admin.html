@@ -9,6 +9,7 @@
 <div class="wrap" id="app">
   <div class="top"><h1>Врати – мониторинг</h1><span class="sp"></span><a href="/outreach">Покани →</a><a href="/" target="_blank">Визуализатор</a></div>
   <div class="grid" id="cards"></div>
+  <div class="sec"><h3>Табла на магазините</h3><table id="stores"></table><p class="dim">Линкът отваря таблото на магазина без вход. Изпрати го само на магазина. Всички линкове се сменят с нова стойност на STORE_LINK_SECRET във Vercel.</p></div>
   <div class="sec"><h3>По модели (този месец)</h3><table id="models"></table></div>
   <div class="sec"><h3>Цветове (този месец)</h3><table id="finishes"></table><p class="dim" id="sizes"></p></div>
   <div class="sec"><h3>По дни (30 дни)</h3><table id="days"></table></div>
@@ -20,6 +21,12 @@
 DV.login(async () => {
   const { api, esc, when, usd } = DV;
   try {
+    api('store_links').then((x) => {
+      document.getElementById('stores').innerHTML = '<tr><th>Магазин</th><th>Сайт</th><th>Табло</th></tr>' + x.stores.map((st) =>
+        `<tr><td><b>${esc(st.name)}</b> <span class="dim">${esc(st.id)}</span></td><td><a href="${esc(st.site)}" target="_blank" rel="noopener">${esc(st.site.replace(/^https:\/\//, ''))}</a></td>`
+        + `<td><a href="${esc(st.link)}" target="_blank" rel="noopener">Отвори ↗</a> <button class="ghost" data-copy="${esc(st.link)}">Копирай линка</button></td></tr>`).join('');
+      document.getElementById('stores').onclick = (ev) => { const b = ev.target.closest('[data-copy]'); if (b) navigator.clipboard.writeText(b.dataset.copy).then(() => { b.textContent = 'Копирано'; }); };
+    }).catch(() => {});
     const [s, e, cat] = await Promise.all([api('stats'), api('events', { qs: '&limit=150' }), fetch('/doors.json').then((r) => r.json()).catch(() => ({ models: [] }))]);
     // door ids: fd-<variant id> from the visualizer, a product handle from the button on the store's site
     const byId = new Map(), byH = new Map();
