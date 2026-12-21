@@ -10,10 +10,10 @@
   <div class="top"><h1>Врати – мониторинг</h1><span class="sp"></span><a href="/outreach">Покани →</a><a href="/" target="_blank">Визуализатор</a></div>
   <div class="grid" id="cards"></div>
   <div class="sec"><h3>Табла на магазините</h3><table id="stores"></table><p class="dim">Линкът отваря таблото на магазина без вход. Изпрати го само на магазина. Всички линкове се сменят с нова стойност на STORE_LINK_SECRET във Vercel.</p></div>
-  <div class="sec"><h3>По модели (този месец)</h3><table id="models"></table></div>
-  <div class="sec"><h3>Цветове (този месец)</h3><table id="finishes"></table><p class="dim" id="sizes"></p></div>
-  <div class="sec"><h3>По дни (30 дни)</h3><table id="days"></table></div>
-  <div class="sec"><h3>Последни събития</h3><table id="events"></table></div>
+  <details class="sec acc"><summary><h3>По модели (този месец)</h3><span class="cnt" data-for="models"></span></summary><table id="models"></table></details>
+  <details class="sec acc"><summary><h3>Цветове (този месец)</h3><span class="cnt" data-for="finishes"></span></summary><table id="finishes"></table><p class="dim" id="sizes"></p></details>
+  <details class="sec acc"><summary><h3>По дни (30 дни)</h3><span class="cnt" data-for="days"></span></summary><table id="days"></table></details>
+  <details class="sec acc"><summary><h3>Последни събития</h3><span class="cnt" data-for="events"></span></summary><table id="events"></table></details>
   <p class="err" id="err"></p>
 </div>
 <script src="/admin-common.js"></script>
@@ -60,6 +60,8 @@ DV.login(async () => {
     const KIND = { open: 'отвори', model: 'избра модел', finish: 'смени цвят', size: 'размер', photo: 'своя снимка', sample: 'примерна стая', view: 'резултат', download: 'изтегли', shop: 'към магазина', flip: 'панти', widget: 'бутон показан', button: 'бутон натиснат', ai_ok: 'AI', ai_err: 'AI грешка', compose: 'compose' };
     document.getElementById('events').innerHTML = '<tr><th>Кога</th><th>Какво</th><th>Покана</th><th>Посетител</th><th>Врата</th><th>Стая</th><th class="n">Време</th><th>Бележка</th></tr>' +
       (e.events.map((x) => `<tr><td>${when(x.at)}</td><td class="k-${x.kind}">${esc(KIND[x.kind] || x.kind)}</td><td>${esc(x.ref || '')}</td><td class="dim">${esc(x.visitor || '')}</td><td>${esc(x.door ? nameOf(x.door) : '')}</td><td>${esc(x.room || '')}</td><td class="n">${x.ms ? (x.ms / 1000).toFixed(1) + ' s' : ''}</td><td class="dim">${esc(x.meta && x.meta.error ? x.meta.error : x.meta && x.meta.cm ? x.meta.cm + ' см' : '')}</td></tr>`).join('') || '<tr><td colspan="8" class="dim">Още няма</td></tr>');
+    // row counts next to the collapsed section titles
+    document.querySelectorAll('.acc .cnt').forEach((c) => { const k = document.getElementById(c.dataset.for).querySelectorAll('tr:not(:first-child)').length; const t = document.getElementById(c.dataset.for).querySelector('td[colspan]'); c.textContent = t ? '' : k; });
   } catch (err) { if (err.message !== 'token') document.getElementById('err').textContent = err.message; }
 });
 </script>

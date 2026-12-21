@@ -54,3 +54,14 @@ code { background: #0f1218; border: 1px solid var(--line); border-radius: 7px; p
   td[colspan]::before { display: none; }
   code { font-size: 12px; }
 }
+
+/* collapsible sections (closed by default) */
+details.acc > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 0; user-select: none; }
+details.acc > summary::-webkit-details-marker { display: none; }
+details.acc > summary::before { content: "▸"; color: var(--muted); font-size: 12px; transition: transform .15s; }
+details.acc[open] > summary::before { transform: rotate(90deg); }
+details.acc > summary h3 { margin: 0; }
+details.acc > summary:hover h3 { color: var(--text); }
+details.acc .cnt { color: var(--muted); font-size: 11.5px; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; }
+details.acc .cnt:empty { display: none; }
+details.acc[open] > summary { margin-bottom: 6px; }
